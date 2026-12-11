@@ -1,0 +1,386 @@
+{
+  "rows": [
+    {
+      "source": "Esri World Imagery (live)",
+      "zoom": 17,
+      "gsd_cm": 116.5,
+      "real_test_tiles": 4,
+      "lap_var": 2417.3,
+      "edge_density": 0.24877,
+      "hf_energy": 0.07415,
+      "next_zoom_available": true,
+      "next_zoom_hf_ratio": 7.26,
+      "next_zoom_adds_detail": true
+    },
+    {
+      "source": "Esri World Imagery (live)",
+      "zoom": 18,
+      "gsd_cm": 58.2,
+      "real_test_tiles": 4,
+      "lap_var": 2222.4,
+      "edge_density": 0.20622,
+      "hf_energy": 0.08253,
+      "next_zoom_available": false
+    },
+    {
+      "source": "Esri World Imagery (live)",
+      "zoom": 19,
+      "gsd_cm": 29.1,
+      "real_test_tiles": 0
+    },
+    {
+      "source": "Esri World Imagery (live)",
+      "zoom": 20,
+      "gsd_cm": 14.6,
+      "real_test_tiles": 0
+    },
+    {
+      "source": "Esri World Imagery (live)",
+      "zoom": 21,
+      "gsd_cm": 7.3,
+      "real_test_tiles": 0
+    },
+    {
+      "source": "Wayback v1 (2020-02-14, releases 2014-02-20..2021-06-30)",
+      "zoom": 17,
+      "gsd_cm": 116.5,
+      "real_test_tiles": 4,
+      "lap_var": 411.325,
+      "edge_density": 0.14608,
+      "hf_energy": 0.02366,
+      "next_zoom_available": false
+    },
+    {
+      "source": "Wayback v1 (2020-02-14, releases 2014-02-20..2021-06-30)",
+      "zoom": 18,
+      "gsd_cm": 58.2,
+      "real_test_tiles": 0
+    },
+    {
+      "source": "Wayback v1 (2020-02-14, releases 2014-02-20..2021-06-30)",
+      "zoom": 19,
+      "gsd_cm": 29.1,
+      "real_test_tiles": 0
+    },
+    {
+      "source": "Wayback v1 (2020-02-14, releases 2014-02-20..2021-06-30)",
+      "zoom": 20,
+      "gsd_cm": 14.6,
+      "real_test_tiles": 0
+    },
+    {
+      "source": "Wayback v1 (2020-02-14, releases 2014-02-20..2021-06-30)",
+      "zoom": 21,
+      "gsd_cm": 7.3,
+      "real_test_tiles": 0
+    },
+    {
+      "source": "Wayback v2 (2020-02-14, releases 2021-07-21..2021-09-28)",
+      "zoom": 17,
+      "gsd_cm": 116.5,
+      "real_test_tiles": 4,
+      "lap_var": 716.025,
+      "edge_density": 0.18563,
+      "hf_energy": 0.03028,
+      "next_zoom_available": true,
+      "next_zoom_hf_ratio": 2.67,
+      "next_zoom_adds_detail": true
+    },
+    {
+      "source": "Wayback v2 (2020-02-14, releases 2021-07-21..2021-09-28)",
+      "zoom": 18,
+      "gsd_cm": 58.2,
+      "real_test_tiles": 4,
+      "lap_var": 255.35,
+      "edge_density": 0.11143,
+      "hf_energy": 0.01583,
+      "next_zoom_available": false
+    },
+    {
+      "source": "Wayback v2 (2020-02-14, releases 2021-07-21..2021-09-28)",
+      "zoom": 19,
+      "gsd_cm": 29.1,
+      "real_test_tiles": 0
+    },
+    {
+      "source": "Wayback v2 (2020-02-14, releases 2021-07-21..2021-09-28)",
+      "zoom": 20,
+      "gsd_cm": 14.6,
+      "real_test_tiles": 0
+    },
+    {
+      "source": "Wayback v2 (2020-02-14, releases 2021-07-21..2021-09-28)",
+      "zoom": 21,
+      "gsd_cm": 7.3,
+      "real_test_tiles": 0
+    },
+    {
+      "source": "Wayback v3 (2020-05-23, releases 2021-10-13..2022-08-31)",
+      "zoom": 17,
+      "gsd_cm": 116.5,
+      "real_test_tiles": 4,
+      "lap_var": 1982.425,
+      "edge_density": 0.21602,
+      "hf_energy": 0.07512,
+      "next_zoom_available": true,
+      "next_zoom_hf_ratio": 10.77,
+      "next_zoom_adds_detail": true
+    },
+    {
+      "source": "Wayback v3 (2020-05-23, releases 2021-10-13..2022-08-31)",
+      "zoom": 18,
+      "gsd_cm": 58.2,
+      "real_test_tiles": 4,
+      "lap_var": 3197.625,
+      "edge_density": 0.17632,
+      "hf_energy": 0.12098,
+      "next_zoom_available": false
+    },
+    {
+      "source": "Wayback v3 (2020-05-23, releases 2021-10-13..2022-08-31)",
+      "zoom": 19,
+      "gsd_cm": 29.1,
+      "real_test_tiles": 0
+    },
+    {
+      "source": "Wayback v3 (2020-05-23, releases 2021-10-13..2022-08-31)",
+      "zoom": 20,
+      "gsd_cm": 14.6,
+      "real_test_tiles": 0
+    },
+    {
+      "source": "Wayback v3 (2020-05-23, releases 2021-10-13..2022-08-31)",
+      "zoom": 21,
+      "gsd_cm": 7.3,
+      "real_test_tiles": 0
+    },
+    {
+      "source": "Wayback v4 (2022-03-22, releases 2022-09-21..2023-08-10)",
+      "zoom": 17,
+      "gsd_cm": 116.5,
+      "real_test_tiles": 4,
+      "lap_var": 436.375,
+      "edge_density": 0.10862,
+      "hf_energy": 0.04512,
+      "next_zoom_available": true,
+      "next_zoom_hf_ratio": 4.5,
+      "next_zoom_adds_detail": true
+    },
+    {
+      "source": "Wayback v4 (2022-03-22, releases 2022-09-21..2023-08-10)",
+      "zoom": 18,
+      "gsd_cm": 58.2,
+      "real_test_tiles": 4,
+      "lap_var": 263.075,
+      "edge_density": 0.07678,
+      "hf_energy": 0.03226,
+      "next_zoom_available": false
+    },
+    {
+      "source": "Wayback v4 (2022-03-22, releases 2022-09-21..2023-08-10)",
+      "zoom": 19,
+      "gsd_cm": 29.1,
+      "real_test_tiles": 0
+    },
+    {
+      "source": "Wayback v4 (2022-03-22, releases 2022-09-21..2023-08-10)",
+      "zoom": 20,
+      "gsd_cm": 14.6,
+      "real_test_tiles": 0
+    },
+    {
+      "source": "Wayback v4 (2022-03-22, releases 2022-09-21..2023-08-10)",
+      "zoom": 21,
+      "gsd_cm": 7.3,
+      "real_test_tiles": 0
+    },
+    {
+      "source": "Wayback v5 (2023-05-19, releases 2023-08-31..2024-08-15)",
+      "zoom": 17,
+      "gsd_cm": 116.5,
+      "real_test_tiles": 4,
+      "lap_var": 1452.25,
+      "edge_density": 0.22122,
+      "hf_energy": 0.06131,
+      "next_zoom_available": true,
+      "next_zoom_hf_ratio": 4.34,
+      "next_zoom_adds_detail": true
+    },
+    {
+      "source": "Wayback v5 (2023-05-19, releases 2023-08-31..2024-08-15)",
+      "zoom": 18,
+      "gsd_cm": 58.2,
+      "real_test_tiles": 4,
+      "lap_var": 669.0,
+      "edge_density": 0.1493,
+      "hf_energy": 0.0393,
+      "next_zoom_available": false
+    },
+    {
+      "source": "Wayback v5 (2023-05-19, releases 2023-08-31..2024-08-15)",
+      "zoom": 19,
+      "gsd_cm": 29.1,
+      "real_test_tiles": 0
+    },
+    {
+      "source": "Wayback v5 (2023-05-19, releases 2023-08-31..2024-08-15)",
+      "zoom": 20,
+      "gsd_cm": 14.6,
+      "real_test_tiles": 0
+    },
+    {
+      "source": "Wayback v5 (2023-05-19, releases 2023-08-31..2024-08-15)",
+      "zoom": 21,
+      "gsd_cm": 7.3,
+      "real_test_tiles": 0
+    },
+    {
+      "source": "Wayback v6 (2023-05-19, releases 2024-09-19..2025-07-31)",
+      "zoom": 17,
+      "gsd_cm": 116.5,
+      "real_test_tiles": 4,
+      "lap_var": 1433.3,
+      "edge_density": 0.22132,
+      "hf_energy": 0.06068,
+      "next_zoom_available": true,
+      "next_zoom_hf_ratio": 4.35,
+      "next_zoom_adds_detail": true
+    },
+    {
+      "source": "Wayback v6 (2023-05-19, releases 2024-09-19..2025-07-31)",
+      "zoom": 18,
+      "gsd_cm": 58.2,
+      "real_test_tiles": 4,
+      "lap_var": 659.1,
+      "edge_density": 0.1501,
+      "hf_energy": 0.03896,
+      "next_zoom_available": false
+    },
+    {
+      "source": "Wayback v6 (2023-05-19, releases 2024-09-19..2025-07-31)",
+      "zoom": 19,
+      "gsd_cm": 29.1,
+      "real_test_tiles": 0
+    },
+    {
+      "source": "Wayback v6 (2023-05-19, releases 2024-09-19..2025-07-31)",
+      "zoom": 20,
+      "gsd_cm": 14.6,
+      "real_test_tiles": 0
+    },
+    {
+      "source": "Wayback v6 (2023-05-19, releases 2024-09-19..2025-07-31)",
+      "zoom": 21,
+      "gsd_cm": 7.3,
+      "real_test_tiles": 0
+    },
+    {
+      "source": "Wayback v7 (2023-05-19, releases 2025-09-04..2026-04-30)",
+      "zoom": 17,
+      "gsd_cm": 116.5,
+      "real_test_tiles": 4,
+      "lap_var": 1435.3,
+      "edge_density": 0.22147,
+      "hf_energy": 0.06076,
+      "next_zoom_available": true,
+      "next_zoom_hf_ratio": 4.36,
+      "next_zoom_adds_detail": true
+    },
+    {
+      "source": "Wayback v7 (2023-05-19, releases 2025-09-04..2026-04-30)",
+      "zoom": 18,
+      "gsd_cm": 58.2,
+      "real_test_tiles": 4,
+      "lap_var": 659.425,
+      "edge_density": 0.1496,
+      "hf_energy": 0.039,
+      "next_zoom_available": false
+    },
+    {
+      "source": "Wayback v7 (2023-05-19, releases 2025-09-04..2026-04-30)",
+      "zoom": 19,
+      "gsd_cm": 29.1,
+      "real_test_tiles": 0
+    },
+    {
+      "source": "Wayback v7 (2023-05-19, releases 2025-09-04..2026-04-30)",
+      "zoom": 20,
+      "gsd_cm": 14.6,
+      "real_test_tiles": 0
+    },
+    {
+      "source": "Wayback v7 (2023-05-19, releases 2025-09-04..2026-04-30)",
+      "zoom": 21,
+      "gsd_cm": 7.3,
+      "real_test_tiles": 0
+    },
+    {
+      "source": "Wayback v8 (2025-08-24, releases 2026-05-28..2026-11-18)",
+      "zoom": 17,
+      "gsd_cm": 116.5,
+      "real_test_tiles": 4,
+      "lap_var": 2417.3,
+      "edge_density": 0.24877,
+      "hf_energy": 0.07415,
+      "next_zoom_available": true,
+      "next_zoom_hf_ratio": 7.26,
+      "next_zoom_adds_detail": true
+    },
+    {
+      "source": "Wayback v8 (2025-08-24, releases 2026-05-28..2026-11-18)",
+      "zoom": 18,
+      "gsd_cm": 58.2,
+      "real_test_tiles": 4,
+      "lap_var": 2222.4,
+      "edge_density": 0.20622,
+      "hf_energy": 0.08253,
+      "next_zoom_available": false
+    },
+    {
+      "source": "Wayback v8 (2025-08-24, releases 2026-05-28..2026-11-18)",
+      "zoom": 19,
+      "gsd_cm": 29.1,
+      "real_test_tiles": 0
+    },
+    {
+      "source": "Wayback v8 (2025-08-24, releases 2026-05-28..2026-11-18)",
+      "zoom": 20,
+      "gsd_cm": 14.6,
+      "real_test_tiles": 0
+    },
+    {
+      "source": "Wayback v8 (2025-08-24, releases 2026-05-28..2026-11-18)",
+      "zoom": 21,
+      "gsd_cm": 7.3,
+      "real_test_tiles": 0
+    }
+  ],
+  "best": {
+    "source": "Wayback v3 (2020-05-23, releases 2021-10-13..2022-08-31)",
+    "zoom": 18,
+    "gsd_cm": 58.2,
+    "real_test_tiles": 4,
+    "lap_var": 3197.625,
+    "edge_density": 0.17632,
+    "hf_energy": 0.12098,
+    "next_zoom_available": false
+  },
+  "test_points": [
+    [
+      79.9445,
+      12.8315
+    ],
+    [
+      79.9395,
+      12.835
+    ],
+    [
+      79.943,
+      12.833
+    ],
+    [
+      79.944,
+      12.837
+    ]
+  ]
+}

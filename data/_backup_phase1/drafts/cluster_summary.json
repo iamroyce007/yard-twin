@@ -1,0 +1,19 @@
+{
+  "dbscan_clusters": 323,
+  "car_points": 42574,
+  "noise_points": 20277,
+  "zones_primary": 21,
+  "zones_other_site": 10,
+  "zones_rejected": 86,
+  "cars_in_primary_zones": 6706,
+  "primary_zone_area_m2": 172566,
+  "yard_boundary_area_m2": 283070,
+  "cars_in_other_sites": 1349,
+  "trucks_detected": 14,
+  "trucks_in_or_near_yard": 0,
+  "primary_touches_edge": [],
+  "other_site_touches_edge": [
+    "east",
+    "north"
+  ]
+}

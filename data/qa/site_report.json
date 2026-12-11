@@ -1,0 +1,364 @@
+{
+  "imagery": {
+    "source": "Esri World Imagery",
+    "zoom": 18,
+    "gsd_m": 0.582,
+    "mosaic_px": [
+      3584,
+      3840
+    ],
+    "bbox": {
+      "west": 79.93540281115266,
+      "south": 12.82251288825009,
+      "east": 79.95382918884734,
+      "north": 12.840479111749909
+    },
+    "note": "Esri has no z19 coverage here (placeholder tiles); z18 used"
+  },
+  "detections": {
+    "cars": 42574,
+    "trucks": 14,
+    "methods": {
+      "yolov8m-obb": 14,
+      "classic-dog": 42574
+    }
+  },
+  "yard": {
+    "boundary_area_m2": 283070,
+    "boundary_area_ha": 28.3,
+    "zones": 21,
+    "cars_detected_inside_boundary": 7975,
+    "slots_total": 9136,
+    "slots_by_type": {
+      "SEDAN": 8828,
+      "HATCHBACK": 308
+    },
+    "detected_cars_per_slot": 0.87,
+    "lanes": 458,
+    "lane_length_m": 19184,
+    "obstructions": 6,
+    "gates": {
+      "entry_gate": 1,
+      "exit_gate": 1,
+      "gate_candidate": 1
+    },
+    "obl_bay_candidates": 4
+  },
+  "clustering": {
+    "dbscan_clusters": 323,
+    "car_points": 42574,
+    "noise_points": 20277,
+    "zones_primary": 21,
+    "zones_other_site": 10,
+    "zones_rejected": 86,
+    "cars_in_primary_zones": 6706,
+    "primary_zone_area_m2": 172566,
+    "yard_boundary_area_m2": 283070,
+    "cars_in_other_sites": 1349,
+    "trucks_detected": 14,
+    "trucks_in_or_near_yard": 0,
+    "primary_touches_edge": [],
+    "other_site_touches_edge": [
+      "east",
+      "north"
+    ]
+  },
+  "trucks": [
+    {
+      "lon": 79.9478955,
+      "lat": 12.8344375,
+      "dist_to_yard_m": 339.2,
+      "length_m": 13.25
+    },
+    {
+      "lon": 79.9492314,
+      "lat": 12.8363081,
+      "dist_to_yard_m": 515.9,
+      "length_m": 15.55
+    },
+    {
+      "lon": 79.9537653,
+      "lat": 12.8318156,
+      "dist_to_yard_m": 820.6,
+      "length_m": 13.98
+    },
+    {
+      "lon": 79.9538817,
+      "lat": 12.8317267,
+      "dist_to_yard_m": 833.1,
+      "length_m": 12.5
+    },
+    {
+      "lon": 79.9489236,
+      "lat": 12.8366988,
+      "dist_to_yard_m": 485.2,
+      "length_m": 12.32
+    },
+    {
+      "lon": 79.9499212,
+      "lat": 12.8387531,
+      "dist_to_yard_m": 653.3,
+      "length_m": 15.71
+    },
+    {
+      "lon": 79.9414147,
+      "lat": 12.8214925,
+      "dist_to_yard_m": 1003.5,
+      "length_m": 19.01
+    },
+    {
+      "lon": 79.9508252,
+      "lat": 12.8370148,
+      "dist_to_yard_m": 694.2,
+      "length_m": 12.24
+    },
+    {
+      "lon": 79.9506845,
+      "lat": 12.837139,
+      "dist_to_yard_m": 681.0,
+      "length_m": 11.52
+    },
+    {
+      "lon": 79.9533189,
+      "lat": 12.8321777,
+      "dist_to_yard_m": 774.2,
+      "length_m": 13.16
+    },
+    {
+      "lon": 79.9532175,
+      "lat": 12.8322601,
+      "dist_to_yard_m": 764.0,
+      "length_m": 13.15
+    },
+    {
+      "lon": 79.9500516,
+      "lat": 12.8366316,
+      "dist_to_yard_m": 606.4,
+      "length_m": 12.92
+    },
+    {
+      "lon": 79.9491523,
+      "lat": 12.8364184,
+      "dist_to_yard_m": 507.6,
+      "length_m": 12.94
+    },
+    {
+      "lon": 79.951009,
+      "lat": 12.8345505,
+      "dist_to_yard_m": 605.5,
+      "length_m": 11.26
+    }
+  ],
+  "zones": [
+    {
+      "zone": "Z01",
+      "area_m2": 78768,
+      "cars_detected": 3024,
+      "slots": 4453,
+      "rows": 39,
+      "pitch_m": 2.46,
+      "row_bearing_deg": 89.4,
+      "slot_type_draft": "SEDAN"
+    },
+    {
+      "zone": "Z02",
+      "area_m2": 32042,
+      "cars_detected": 1204,
+      "slots": 1596,
+      "rows": 30,
+      "pitch_m": 2.6,
+      "row_bearing_deg": 89.2,
+      "slot_type_draft": "SEDAN"
+    },
+    {
+      "zone": "Z03",
+      "area_m2": 16670,
+      "cars_detected": 681,
+      "slots": 857,
+      "rows": 30,
+      "pitch_m": 2.6,
+      "row_bearing_deg": 179.2,
+      "slot_type_draft": "SEDAN"
+    },
+    {
+      "zone": "Z04",
+      "area_m2": 4525,
+      "cars_detected": 221,
+      "slots": 143,
+      "rows": 4,
+      "pitch_m": 2.58,
+      "row_bearing_deg": 87.6,
+      "slot_type_draft": "SEDAN"
+    },
+    {
+      "zone": "Z05",
+      "area_m2": 3991,
+      "cars_detected": 128,
+      "slots": 112,
+      "rows": 4,
+      "pitch_m": 2.64,
+      "row_bearing_deg": 0.2,
+      "slot_type_draft": "SEDAN"
+    },
+    {
+      "zone": "Z06",
+      "area_m2": 2434,
+      "cars_detected": 128,
+      "slots": 193,
+      "rows": 8,
+      "pitch_m": 2.5,
+      "row_bearing_deg": 89.6,
+      "slot_type_draft": "SEDAN"
+    },
+    {
+      "zone": "Z07",
+      "area_m2": 2296,
+      "cars_detected": 116,
+      "slots": 179,
+      "rows": 12,
+      "pitch_m": 2.48,
+      "row_bearing_deg": 89.1,
+      "slot_type_draft": "SEDAN"
+    },
+    {
+      "zone": "Z08",
+      "area_m2": 2634,
+      "cars_detected": 115,
+      "slots": 111,
+      "rows": 8,
+      "pitch_m": 2.58,
+      "row_bearing_deg": 88.8,
+      "slot_type_draft": "SEDAN"
+    },
+    {
+      "zone": "Z09",
+      "area_m2": 3240,
+      "cars_detected": 114,
+      "slots": 113,
+      "rows": 7,
+      "pitch_m": 2.74,
+      "row_bearing_deg": 87.6,
+      "slot_type_draft": "SEDAN"
+    },
+    {
+      "zone": "Z10",
+      "area_m2": 3284,
+      "cars_detected": 109,
+      "slots": 168,
+      "rows": 8,
+      "pitch_m": 2.46,
+      "row_bearing_deg": 88.8,
+      "slot_type_draft": "SEDAN"
+    },
+    {
+      "zone": "Z11",
+      "area_m2": 2001,
+      "cars_detected": 107,
+      "slots": 109,
+      "rows": 5,
+      "pitch_m": 2.52,
+      "row_bearing_deg": 89.9,
+      "slot_type_draft": "SEDAN"
+    },
+    {
+      "zone": "Z12",
+      "area_m2": 3201,
+      "cars_detected": 102,
+      "slots": 157,
+      "rows": 6,
+      "pitch_m": 2.22,
+      "row_bearing_deg": 179.6,
+      "slot_type_draft": "HATCHBACK"
+    },
+    {
+      "zone": "Z13",
+      "area_m2": 2590,
+      "cars_detected": 100,
+      "slots": 142,
+      "rows": 9,
+      "pitch_m": 2.4,
+      "row_bearing_deg": 89.7,
+      "slot_type_draft": "SEDAN"
+    },
+    {
+      "zone": "Z14",
+      "area_m2": 2372,
+      "cars_detected": 100,
+      "slots": 118,
+      "rows": 10,
+      "pitch_m": 2.5,
+      "row_bearing_deg": 179.2,
+      "slot_type_draft": "SEDAN"
+    },
+    {
+      "zone": "Z15",
+      "area_m2": 2603,
+      "cars_detected": 92,
+      "slots": 151,
+      "rows": 4,
+      "pitch_m": 2.26,
+      "row_bearing_deg": 89.8,
+      "slot_type_draft": "HATCHBACK"
+    },
+    {
+      "zone": "Z16",
+      "area_m2": 2232,
+      "cars_detected": 80,
+      "slots": 130,
+      "rows": 10,
+      "pitch_m": 2.42,
+      "row_bearing_deg": 90.0,
+      "slot_type_draft": "SEDAN"
+    },
+    {
+      "zone": "Z17",
+      "area_m2": 2094,
+      "cars_detected": 72,
+      "slots": 100,
+      "rows": 5,
+      "pitch_m": 2.48,
+      "row_bearing_deg": 89.7,
+      "slot_type_draft": "SEDAN"
+    },
+    {
+      "zone": "Z18",
+      "area_m2": 1733,
+      "cars_detected": 62,
+      "slots": 102,
+      "rows": 6,
+      "pitch_m": 2.48,
+      "row_bearing_deg": 88.9,
+      "slot_type_draft": "SEDAN"
+    },
+    {
+      "zone": "Z19",
+      "area_m2": 1339,
+      "cars_detected": 54,
+      "slots": 71,
+      "rows": 4,
+      "pitch_m": 2.7,
+      "row_bearing_deg": 89.0,
+      "slot_type_draft": "SEDAN"
+    },
+    {
+      "zone": "Z20",
+      "area_m2": 1325,
+      "cars_detected": 52,
+      "slots": 69,
+      "rows": 7,
+      "pitch_m": 2.6,
+      "row_bearing_deg": 87.6,
+      "slot_type_draft": "SEDAN"
+    },
+    {
+      "zone": "Z21",
+      "area_m2": 1191,
+      "cars_detected": 45,
+      "slots": 62,
+      "rows": 5,
+      "pitch_m": 2.54,
+      "row_bearing_deg": 88.1,
+      "slot_type_draft": "SEDAN"
+    }
+  ]
+}
