@@ -1,0 +1,220 @@
+# yard-twin configuration (single source for tunables)
+seed: 42
+
+site:
+  seed_lat: 12.831496
+  seed_lon: 79.944616
+  box_m: 2000            # initial search box (square, metres)
+  grow_m: 500            # extend box by this much when a yard cluster touches the edge
+  max_grow_steps: 4
+  zoom: 18             # Esri has no z19 coverage here (placeholder tiles); z18 ~0.58 m/px
+  tile_url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+  tile_threads: 6
+  tile_delay_s: 0.05     # polite delay per request per thread
+  utm_epsg: 32644        # WGS84 / UTM zone 44N, metric work
+  plant_lonlat: [79.9405, 12.8442]        # Renault Group Chennai plant (orientation; VDS side)
+  public_road_lonlat: [79.9549, 12.8329]  # yard access road / highway junction read off imagery
+
+detect:
+  weights: yolov8m-obb.pt
+  window_px: 1024
+  overlap: 0.2
+  conf: 0.25
+  iou_nms: 0.3
+  imgsz: 1024
+  upsample: 2            # upsample z18 windows 2x before inference (cars ~8px long otherwise)
+  classic:               # blob detector for ~0.5 m GSD (see site_survey/detect.py)
+    sigma1: 1.0
+    sigma2: 3.5
+    sat_weight: 0.5
+    sat_min: 40
+    thresh: 12
+    min_dist_px: 3
+    exg_max: 18          # excess-green above this = vegetation
+    roof_L: 200
+    roof_std: 6
+    roof_L_coarse: 160   # imagery roof mask (gaussian sigma 5)
+    roof_sat_max: 30
+    roof_min_area_m2: 1500
+    context_px: 15
+    min_activity: 0.08
+    moment_px: 4
+  car_classes: ["small vehicle"]
+  truck_classes: ["large vehicle"]
+
+cluster:
+  eps_m: 12
+  min_samples: 15
+  hull_ratio: 0.25       # shapely concave_hull ratio (0=tight, 1=convex)
+  hull_buffer_m: 3.0
+  truck_eps_m: 25
+  truck_min_samples: 4
+  min_zone_cars: 40      # discard tiny clusters (street parking)
+  min_density: 0.025     # cars per m2 inside hull (packed yard ~0.04-0.07)
+  min_alignment: 0.35    # axial heading concentration R (0..1)
+  link_m: 150            # zones closer than this chain into the same yard (tree belts / internal roads)
+  close_m: 25            # morphological closing to absorb internal lanes into the boundary
+  edge_margin_m: 40
+  max_roof_overlap: 0.25
+  pavement:              # boundary growth over paved hardstand
+    sat_max: 38
+    L_min: 95
+    exg_max: 12
+    min_width_m: 12      # opening removes paved strips narrower than this (access roads)
+    reach_m: 50          # never extend further than this from a detected car zone
+    min_part_m2: 800
+    simplify_m: 2.0 # zones overlapping the (dilated) roof mask more than this are rejected      # a zone this close to the search-box edge triggers growth
+
+slots:
+  sizes_m:               # width x length
+    SUV: [2.7, 5.2]
+    SEDAN: [2.5, 5.0]
+    HATCHBACK: [2.4, 4.5]
+  length_thresholds_m:   # detected length -> type (draft only)
+    HATCHBACK_max: 4.1
+    SEDAN_max: 4.55
+  aisle_m: 6.0
+  pitch_range_m: [2.2, 3.2]   # search range for along-row slot pitch
+  min_pitch_power: 0.12       # below this the pitch is not trusted -> default
+  default_pitch_m: 2.6
+  pitch_suv_min_m: 2.75       # draft type from pitch (z18 cannot measure car length)
+  pitch_hatch_max_m: 2.40
+  min_row_sep_m: 4.5
+  clip_tol_m: 1.5
+  min_aisle_m: 4.0            # row gap at least this wide = driveable aisle
+  aisle_overhang_m: 3.0
+  synthetic_aisle_m: 6.0      # aisle width used when a zone has no detected cars (synthetic grid)
+  synthetic_min_cars: 15      # fewer detected cars than this (or density below the next) -> synthetic grid
+  synthetic_min_density: 0.01
+  zone_types:                 # ASSUMPTION (docs/ASSUMPTIONS.md D2): slot type plan per zone; edit freely
+    Z01: HATCHBACK            # west block, 39 rows, measured pitch 2.46 m (smallest cars)
+    Z02: SUV                  # central L-lot
+    Z03: SUV                  # north lot
+    Z22: SUV                  # seed block (added by corrections)
+    default: SEDAN
+
+lanes:
+  min_lane_width_m: 5.0      # free space narrower than this is not a driveable aisle
+  min_spur_m: 20             # prune dead-end skeleton branches shorter than this
+  simplify_m: 1.5
+  default_speed_kmh: 15
+  aisle_speed_kmh: 10
+  connector_max_m: 40        # join aisle ends to the nearest lane within this distance
+  gate_search_m: 30          # look this far outside the boundary for roads
+  gate_min_outside_m: 15     # a route must continue this far outside the boundary to count as a gate
+  gate_min_leave_m: 20       # ...and its far end must be at least this far from the boundary
+  obl_min_halfwidth_m: 12    # open hardstand at least ~24 m across
+  obl_max_bays: 4
+
+graph:
+  snap_m: 4.0              # lane ends this close to another lane are joined
+  obstruction_tol_m: 2.0   # a lane segment running this far through an obstruction is removed
+  max_access_m: 45.0       # slot -> nearest lane access edge, at most this long
+  bridge_max_m: 80.0       # join disconnected lane pieces to the main network up to this gap (flagged inferred)
+
+sim:                       # synthetic data + simulation (Phase 3-5); ASSUMPTIONS.md section E
+  start: "2026-11-02T00:00:00"
+  days: 30
+  usable_slots: 8387          # reachable slots after overlap de-duplication (data/twin/validation.json)
+  target_occupancy: 0.75   # sizes daily arrivals = occupancy x slots / mean dwell (clipped to the range)
+  arrivals_per_day: null   # set a number to override
+  arrivals_per_day_range: [600, 900]
+  dispatch_ratio: 1.0      # cars ordered per car produced
+  demand_zipf_s: 1.1
+  duster_share_production: 11869   # ASSUMPTION F1: Duster has no 2025 production figure; set equal to the smallest known (Kwid)
+  dwell_fast_days: 4
+  dwell_slow_days: 15
+  dealers: 60
+  carriers: [VTL, PMX, CarCarrier-3, Southern Auto]
+  truck_capacity_weights: {6: 0.2, 7: 0.5, 8: 0.3}
+  full_load_prob: 0.8
+  drivers_inbound: 8
+  drivers_outbound: 12
+  max_drivers_per_truck: 4
+  bay_positions: 4         # car carriers that can load side by side on one OBL hardstand (~11,000 m2 each)
+  vin_wmi: "MEX"
+  vin_plant: "C"
+  # times
+  walk_speed_ms: 1.4
+  shuttle_threshold_m: 250 # walks longer than this use the shuttle van
+  shuttle_speed_ms: 4.0
+  shuttle_wait_s: 60
+  park_manoeuvre_s: 30
+  unpark_manoeuvre_s: 30
+  handover_s: 30
+  relocation_s: 90         # moving one blocking car out of the way and back
+  load_per_car_s: 240      # driving one car up the carrier ramp and securing it
+  truck_checkin_s: 600     # paperwork / inspection at the bay before loading
+  truck_checkout_s: 600    # gate pass, documents after loading
+  truck_speed_kmh: 10
+  ortools_time_limit_s: 0.02
+  accel: 60                # real-time mode: simulated seconds per wall second
+  p_wrong_slot: 0.004     # chance a driver parks in a neighbouring slot (exercises wrong-slot alerts)
+
+allocation:                # score = w1*dist_to_obl*(1-demand) + w2*FIFO_block + w3*zone_mix + w4*travel_from_entry (all 0..1)
+  w1: 1.0
+  w2: 2.0
+  w3: 0.4
+  w4: 0.3
+  prefer_confirmed: 0.15   # added penalty for unverified slots (capacity add-on 6)
+  overflow_utilisation: 0.95   # above this share of effective capacity per type: overflow flag
+  position: fifo_order_eta     # w1 term: park by FIFO ship time from the order book (user, 2026-12-10); "demand" = old sales-rate band
+  order_lookahead_days: 3      # truck orders known this far ahead; beyond it the average order rate per model-variant-colour
+  eta_horizon_days: 14         # ship time mapped onto distance-to-bay: 0 h -> nearest the lorry, >= 14 d -> farthest
+
+alerts:
+  idle_minutes: 30
+  ageing_days: 20
+  type_full_warn: [0.80, 0.90, 0.95]
+
+api:
+  port: 8020
+  autostart: true
+
+capacity:                       # written by python -m capacity.effective (reports/capacity.md)
+  current_layout: 9324
+  usable: 8387
+  overlap_dropped: 871
+  confirmed: 574
+  probable: 4407
+  unverified: 4343
+  effective: 7548
+  effective_fill: 0.9
+  optimised_layout_best: 9319
+  throughput_cars_per_day: 1831
+  throughput_trucks_per_day: 329
+  days_to_full: 359.4
+  days_to_full_plus20: 7.2
+
+capacity:                       # written by python -m capacity.effective (reports/capacity.md)
+  current_layout: 9324
+  usable: 8387
+  overlap_dropped: 871
+  confirmed: 574
+  probable: 4407
+  unverified: 4343
+  effective: 7548
+  effective_fill: 0.9
+  optimised_layout_best: 9319
+  throughput_cars_per_day: 1831
+  throughput_trucks_per_day: 329
+  days_to_full: 359.4
+  days_to_full_plus20: 7.2
+
+drive:                     # Phase 5 driving model (twin/drive.py). Values from the prompt, section 4.
+  a_lat: 1.6               # m/s2, comfortable lateral acceleration in corners
+  brake: 2.2               # m/s2
+  accel: 1.6               # m/s2
+  reverse_max_kmh: 8.0
+  turning_circle_m: {Duster: 10.86}   # section 3 data; other models: default below, flagged "not confirmed"
+  turning_circle_default_m: 10.86     # docs/ASSUMPTIONS F9
+  turn_penalty_s_per_rad: 2.0         # A* cost per radian of heading change at a node
+  cusp_penalty_s: 6.0                 # stop + gear change
+  max_turn_deg: 135.0                 # sharper forward turns at a lane node are not allowed (no U-turns)
+  step_m: 0.5                         # trajectory sample spacing
+  wheel_r_m: 0.31                     # wheel spin only (visual)
+  roll_deg_per_ms2: 0.9               # body roll per m/s2 of lateral acceleration (visual)
+  pitch_deg_per_ms2: 0.6              # body pitch per m/s2 of longitudinal acceleration (visual)
+  clearance_s: 2.0                    # reservations: time gap between two cars at one node
+  reserve_radius_m: 3.0
+  use_one_way_proposal: true          # one-way circulation plan applied to the yard graph (user, 2026-12-10)

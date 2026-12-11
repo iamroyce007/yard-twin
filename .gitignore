@@ -1,0 +1,19 @@
+.venv/
+__pycache__/
+*.pyc
+models/*.pt
+data/imagery/tiles/
+data/detections/cache/
+data/annotations_history/
+.pytest_cache/
+p.out
+# regenerable caches / runtime state (rebuilt by `make yard`, `python run.py`)
+data/imagery/wayback/
+data/twin/yard.db*
+data/twin/*.pkl
+data/sim/*.db*
+# TripoSR: upstream clone + 1.7 GB weights + scratch (fetched by tools/triposr/README.md steps)
+tools/triposr/src/
+tools/triposr/weights/
+tools/triposr/work/
+data/3d/cars/candidates/

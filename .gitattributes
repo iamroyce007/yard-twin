@@ -1,0 +1,2 @@
+# store bytes as-is: tests/test_geometry_unchanged.py checks MD5s of data files
+* -text

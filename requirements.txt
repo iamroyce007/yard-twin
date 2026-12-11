@@ -1,0 +1,23 @@
+# Python 3.11. Pinned versions used to build the Phase-1 artefacts.
+# CPU-only torch is fine (detection runs once and is cached); a CUDA build also works.
+numpy==2.4.6
+scipy==1.17.1
+pyyaml==6.0.4
+requests==2.34.2
+pillow==13.0.0
+matplotlib==3.11.2
+pyproj==3.7.2
+shapely==2.2.0
+geopandas==1.2.1
+rasterio==1.4.4
+networkx==3.6.1
+scikit-learn==1.9.1
+scikit-image==0.26.0
+opencv-python-headless==5.1.0.95
+torch==2.15.0
+torchvision==0.29.2
+ultralytics==8.4.231
+fastapi==0.166.0
+uvicorn[standard]==0.56.0
+httpx==0.29.0
+# later phases (pinned when introduced): ortools, simpy, jupyter
