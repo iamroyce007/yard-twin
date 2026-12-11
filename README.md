@@ -1,0 +1,101 @@
+# yard-twin: finished-vehicle yard digital twin (MVP)
+
+A digital twin of the finished-vehicle yard at Sennakuppam, SIPCOT Oragadam (seed 12.831496, 79.944616). It covers:
+
+- VIN-based slot allocation
+- FIFO picking
+- optimised OBL truck loading
+- live tracking from mock sensors
+- a 2D map and a 3D view
+- capacity prediction
+
+
+## Demo
+
+![Yard twin demo preview](docs/demo/yard-twin-demo-preview.gif)
+
+**[Watch the full demo video (2 min 50 s, MP4)](docs/demo/yard-twin-demo.mp4)**: live operations map, 3D twin (orbit, chase, top, 2D plan, 3D model, FSD views), car selection, shortest-route planning on the one-way graph, "Drive it", the 6-car reservation demo, and the routing and one-way layers.
+
+Re-record with `python tools/demo/record_demo.py` while the API runs on port 8020.
+
+## Run
+
+```bash
+python -m pip install -r requirements.txt     # Python 3.11
+python run.py --build      # builds what is missing, then starts everything
+```
+
+- Live twin (2D map, KPIs, trucks, alerts, VIN search, what-if): http://127.0.0.1:8020
+- 3D view: http://127.0.0.1:8020/3d
+- Annotation editor: http://127.0.0.1:8010
+
+`make run` does the same; Windows needs no make. `python -m pytest` runs the 50 tests.
+
+## Results (synthetic demand, 30 days; details in reports/)
+
+| | Optimised | Baseline (FIFO) | Δ |
+|---|---:|---:|---:|
+| Truck TAT mean | 54.6 min | 62.3 min | −12.4 % |
+| Truck TAT P90 | 64.5 min | 76.1 min | −15.2 % |
+| Pickup distance per car | 1,728 m | 1,998 m | −13.5 % |
+| Relocations per pick | 0.043 | 0.165 | −74 % |
+| FIFO violations | 0 | 0 | |
+| Allocation time per VIN | ~1.4 ms (max ~40 ms) | | target < 1 s |
+
+Capacity (reports/capacity.md):
+
+- 9,324 imagery slots, of which 8,387 are usable after de-duplication and reachability
+- effective capacity: 7,548 slots (90 %)
+- optimised re-striping: about 9,300 slots
+- dispatch throughput: about 1,830 cars/day (limited by drivers)
+
+## Targets not met (honest list)
+
+- **Car detection F1 ≥ 0.95:** not measured. Ground-truth tiles are sampled (data/groundtruth) but need human review.
+- **Confirmed + probable slots ≥ 90 %:** reached 53 %, because of 0.58 m imagery and ~2 m cross-date misregistration (reports/iterations.md).
+- **Co-registration < 1 m:** met for the 2023 dates (0.53 m), not for 2020/2022 (1.6–2.2 m).
+- **Everything that depends on real operations is synthetic:** demand, dwell, driver counts, bay count (docs/ASSUMPTIONS.md, items marked ASK).
+
+A drone survey (docs/DRONE_SURVEY.md) fixes the first three.
+
+## Layout
+
+```
+config.yaml      every tunable; capacity.* is written by capacity/effective.py
+site_survey/     Phase 1 + accuracy add-on: tiles, Wayback, co-registration, detection, sanity filters,
+                 slot methods (lines, pattern, rules) + reconcile, corrections, ground truth
+annotator/       Leaflet editor for data/yard_annotations.geojson (the single source of truth)
+twin/            geo (UTM, ENU), lane graph, yard model (distances, blocking, de-dup), SQLite schema
+engines/         state, allocation, FIFO pick, VRP routing, baseline, KPIs
+sim/             synthetic data generator, SimPy simulator (headless, live, what-if)
+tracking/        sensor sources (SCAN/RFID/UWB/GPS/CAMERA), ingest + map matching + alerts
+capacity/        observed, layout optimiser, area check, effective capacity / throughput / days-to-full
+api/             FastAPI + WebSocket
+web/  web3d/     2D Leaflet live map; Three.js 3D viewer
+recon/           3D scene build (ground, DEM terrain, structures, markings, snapshot, glTF/3D Tiles, ODM)
+analysis/        yard_analysis.ipynb, accuracy_and_capacity.ipynb (make_notebooks.py rebuilds them)
+reports/         kpi_comparison, capacity, slot_metrics, detection_metrics, iterations
+docs/            ARCHITECTURE, 3D_ARCHITECTURE, ASSUMPTIONS, IMAGERY, DATASETS, ASSETS, DRONE_SURVEY, PHASE1_REPORT
+tests/           50 tests (allocation, FIFO, routing, tracking, ENU, snapshot, event→3D, filters, reconcile, capacity)
+```
+
+## Rebuild steps
+
+```bash
+python -m twin.yard_model          # after editing annotations
+python -m sim.generate             # synthetic data
+python -m sim.simulate --compare   # 30-day comparison
+python -m capacity.layout_optimizer && python -m capacity.effective
+python -m recon.build --level L1
+python analysis/make_notebooks.py
+```
+
+## Data sources and terms
+
+- **Imagery:** Esri World Imagery and Wayback (Esri, Maxar, Vantor), z18, internal prototyping only. Do not redistribute.
+- **Map data:** OpenStreetMap (ODbL).
+- **Terrain:** Copernicus GLO-30 DEM.
+- **Detector:** YOLOv8m-OBB (AGPL-3.0).
+- **3D viewer:** Three.js (MIT).
+
+No paid APIs are used. Downloads are cached under data/.
