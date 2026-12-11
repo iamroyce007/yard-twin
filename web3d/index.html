@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yard Twin · Oragadam</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+               "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/" } }
+</script>
+</head>
+<body>
+<header id="top">
+  <div class="brand"><span class="dot"></span>Yard Twin <span class="muted">Oragadam</span></div>
+  <div class="clock"><span id="clock">—</span><span id="simSpeed" class="muted"></span></div>
+  <div class="pills">
+    <span class="pill"><b id="pCars">0</b> cars</span>
+    <span class="pill"><b id="pMoving">0</b> moving</span>
+    <span class="pill"><b id="pTrucks">0</b> trucks</span>
+    <span class="pill"><b id="pFps">—</b> fps</span>
+    <a class="pill link" href="/" target="_blank" title="Operations map (2D, Leaflet)">Ops map ↗</a>
+  </div>
+</header>
+
+<main>
+  <section id="stage">
+    <canvas id="c"></canvas>
+    <canvas id="map2d" hidden></canvas>
+
+    <nav id="views" aria-label="Views">
+      <button data-view="orbit" class="on">Orbit</button>
+      <button data-view="chase">Chase</button>
+      <button data-view="top">Top</button>
+      <button data-view="2d">2D</button>
+      <button data-view="model">3D model</button>
+      <button data-view="fsd">FSD view</button>
+    </nav>
+
+    <div id="hud" hidden>
+      <div class="hud-speed"><b id="hV">0</b><span>km/h</span></div>
+      <div class="hud-row"><span class="gear" id="hGear">P</span><span id="hSteer">steer 0°</span></div>
+      <div class="hud-row muted" id="hNext"></div>
+    </div>
+
+    <div id="hover" hidden></div>
+    <div id="modelInfo" hidden></div>
+    <div id="toast" hidden></div>
+  </section>
+
+  <aside id="rail">
+    <article class="card" id="cardSel">
+      <h2>Selected vehicle</h2>
+      <div id="sel" class="muted">Hover a car to see it; click to select. Or search a VIN.</div>
+      <form id="find" class="row"><input id="vin" placeholder="VIN" autocomplete="off" spellcheck="false"><button>Find</button></form>
+    </article>
+
+    <article class="card">
+      <h2>Route planner</h2>
+      <div class="grid2">
+        <label>From<select id="rFrom"><option value="sel">selected car's slot</option><option value="entry">entry gate G1</option><option value="bay:B1">OBL bay B1</option></select></label>
+        <label>To<select id="rTo"><option value="bay:B1">OBL bay B1</option><option value="bay:B2">OBL bay B2</option><option value="bay:B3">OBL bay B3</option><option value="exit">exit gate G2</option><option value="sel">selected car's slot</option><option value="entry">entry gate G1</option></select></label>
+        <label>Model<select id="rModel"></select></label>
+        <label class="chk"><input type="checkbox" id="rOneWay"> one-way proposal</label>
+      </div>
+      <div class="row"><button id="rPlan" class="primary">Plan shortest route</button><button id="rDrive" disabled>Drive it</button><button id="rDemo">6-car demo</button></div>
+      <div id="rOut" class="muted small"></div>
+    </article>
+
+    <article class="card">
+      <h2>Source</h2>
+      <div class="seg" id="srcSeg">
+        <button data-src="live" class="on">Live</button><button data-src="replay">Replay</button><button data-src="detections">Imagery</button>
+      </div>
+      <div id="replay" hidden>
+        <div class="grid2"><label>From<input id="rpFrom"></label><label>To<input id="rpTo"></label></div>
+        <div class="row"><button id="rpLoad">Load</button><button id="rpPlay">▶</button>
+          <select id="rpSpeed"><option>30</option><option selected>120</option><option>600</option></select><span id="rpInfo" class="muted small"></span></div>
+        <input type="range" id="rpSlider" min="0" max="1000" value="0">
+      </div>
+    </article>
+
+    <article class="card">
+      <h2>Layers</h2>
+      <div class="toggles">
+        <label><input type="checkbox" data-layer="slots" checked> Slots</label>
+        <label><input type="checkbox" data-layer="lanes" checked> Lanes</label>
+        <label><input type="checkbox" data-layer="bld" checked> Buildings</label>
+        <label><input type="checkbox" data-layer="ground" checked> Imagery</label>
+        <label><input type="checkbox" data-layer="graph"> Routing graph</label>
+        <label><input type="checkbox" data-layer="oneway"> One-way proposal</label>
+        <label><input type="checkbox" data-layer="alt"> What-if layout</label>
+        <label><input type="checkbox" id="stress"> Stress 5,000 moving</label>
+      </div>
+    </article>
+
+    <article class="card">
+      <h2>Fleet by model</h2>
+      <div id="fleet"></div>
+    </article>
+
+    <article class="card">
+      <h2>Catalogue <span class="muted small">data/*.csv</span></h2>
+      <div id="catalog" class="small"></div>
+    </article>
+  </aside>
+</main>
+
+<footer id="band">
+  <div id="bandData" class="small"></div>
+  <button id="copyJson">Copy data as JSON</button>
+</footer>
+<script type="module" src="./app.js"></script>
+</body>
+</html>
