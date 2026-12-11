@@ -1,0 +1,34 @@
+{
+ "Duster": {
+  "file": "cars/Duster.glb",
+  "file_lod": "cars/Duster_lod.glb",
+  "source_file": "Duster_triposr_parts.glb",
+  "rotate_y_deg": 0,
+  "license": "3D mesh generated locally on 2026-12-11 with TripoSR (MIT licence, https://github.com/VAST-AI-Research/TripoSR)\nfrom a Renault India configurator render (Duster_34.png); see data/3d/cars/reference/Duster/SOURCE.txt.\nThe input imagery is (c) Renault: internal reference for this yard twin only, do not redistribute the mesh.",
+  "size_kb": 1971
+ },
+ "Kwid": {
+  "file": "cars/Kwid.glb",
+  "file_lod": "cars/Kwid_lod.glb",
+  "source_file": "Kwid_triposr_parts.glb",
+  "rotate_y_deg": 0,
+  "license": "3D mesh generated locally on 2026-12-11 with TripoSR (MIT licence, https://github.com/VAST-AI-Research/TripoSR)\nfrom a Renault India configurator render (Kwid_34.png); see data/3d/cars/reference/Kwid/SOURCE.txt.\nThe input imagery is (c) Renault: internal reference for this yard twin only, do not redistribute the mesh.",
+  "size_kb": 2121
+ },
+ "Kiger": {
+  "file": "cars/Kiger.glb",
+  "file_lod": "cars/Kiger_lod.glb",
+  "source_file": "Kiger_triposr_parts.glb",
+  "rotate_y_deg": 0,
+  "license": "3D mesh generated locally on 2026-12-11 with TripoSR (MIT licence, https://github.com/VAST-AI-Research/TripoSR)\nfrom a Renault India configurator render (Kiger_34.png); see data/3d/cars/reference/Kiger/SOURCE.txt.\nThe input imagery is (c) Renault: internal reference for this yard twin only, do not redistribute the mesh.",
+  "size_kb": 2092
+ },
+ "Triber": {
+  "file": "cars/Triber.glb",
+  "file_lod": "cars/Triber_lod.glb",
+  "source_file": "Triber_triposr_parts.glb",
+  "rotate_y_deg": 0,
+  "license": "3D mesh generated locally on 2026-12-11 with TripoSR (MIT licence, https://github.com/VAST-AI-Research/TripoSR)\nfrom a Renault India configurator render (Triber_34.png); see data/3d/cars/reference/Triber/SOURCE.txt.\nThe input imagery is (c) Renault: internal reference for this yard twin only, do not redistribute the mesh.",
+  "size_kb": 2137
+ }
+}

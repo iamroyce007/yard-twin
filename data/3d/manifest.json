@@ -1,0 +1,90 @@
+{
+ "level": "L1",
+ "built": "2026-12-10T20:20:23",
+ "origin": {
+  "lon0": 79.9409116,
+  "lat0": 12.8330636,
+  "h0": 54.48,
+  "frame": "ENU (x east, y north, z up), metres",
+  "ellipsoid": "WGS84",
+  "source": "yard boundary centroid; h0 = DEM height (EGM2008)"
+ },
+ "extent": [
+  -598,
+  -413,
+  635,
+  506
+ ],
+ "files": {
+  "ground": {
+   "path": "ground.jpg",
+   "extent": [
+    -598,
+    -413,
+    635,
+    506
+   ],
+   "px": [
+    4096,
+    3053
+   ],
+   "m_per_px": 0.301,
+   "source": "data/imagery/site_z18.tif"
+  },
+  "terrain": {
+   "path": "terrain.json",
+   "n": 65,
+   "flat": false,
+   "h_range": [
+    49.5,
+    73.2
+   ]
+  },
+  "structures": {
+   "path": "structures.json",
+   "count": 53,
+   "height_assumed": 53
+  },
+  "assets": {
+   "path": "assets.json"
+  },
+  "markings": {
+   "path": "markings.json",
+   "slots": 9324,
+   "lanes": 573,
+   "alt_layout_slots": 9886
+  },
+  "snapshot_detections": {
+   "path": "snapshot_detections.json",
+   "vehicles": 7775,
+   "matched": 5838
+  },
+  "tiles": {
+   "glb": "tiles/scene.glb",
+   "tileset": "tiles/tileset.json",
+   "triangles": 9709,
+   "size_kb": 235
+  },
+  "cars": {
+   "path": "cars.json",
+   "note": "original parametric shapes sized from data/models.csv"
+  }
+ },
+ "sources": {
+  "dem": {
+   "source": "Copernicus GLO-30 (cached)",
+   "path": "data\\3d\\dem_crop.tif",
+   "ok": true
+  },
+  "imagery": "data/imagery/site_z18.tif",
+  "structures": "OpenStreetMap (ODbL) + annotator obstructions",
+  "drone": null
+ },
+ "limits": [
+  "ground texture 0.301 m/px resampled from 0.58 m GSD imagery; cars on it are imagery pixels, not models",
+  "terrain: Copernicus GLO-30 DSM, 30 m, vertical error ~2-4 m, smoothed",
+  "53 of 53 structure heights assumed (no OSM height tags)",
+  "vehicle models are procedural proxies sized by type"
+ ],
+ "seconds": 11.9
+}
