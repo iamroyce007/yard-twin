@@ -1,0 +1,111 @@
+{
+ "TERRD": {
+  "name": "zanskar blue",
+  "hex": "#56bbd8",
+  "side_hex": "#868b8f",
+  "roof_hex": "#c5c5c5",
+  "side_px": [
+   1001,
+   470
+  ],
+  "hex_cal": "#3f95b0",
+  "exposure_gain": 0.813
+ },
+ "TEKAD": {
+  "name": "shadow grey",
+  "hex": "#878787",
+  "side_hex": "#868b8f",
+  "roof_hex": "#c5c5c5",
+  "side_px": [
+   1001,
+   470
+  ],
+  "hex_cal": "#6e6e6e",
+  "exposure_gain": 0.813
+ },
+ "TEK23": {
+  "name": "moonlight silver",
+  "hex": "#d3d2d0",
+  "side_hex": "#868b90",
+  "roof_hex": "#c5c5c5",
+  "side_px": [
+   1001,
+   470
+  ],
+  "hex_cal": "#b7b6b4",
+  "exposure_gain": 0.813
+ },
+ "TECNZ": {
+  "name": "amber terracotta",
+  "hex": "#c26f56",
+  "side_hex": "#868b8f",
+  "roof_hex": "#c5c5c5",
+  "side_px": [
+   1001,
+   470
+  ],
+  "hex_cal": "#9b553f",
+  "exposure_gain": 0.813
+ },
+ "OVC61": {
+  "name": "stealth black",
+  "hex": "#545454",
+  "side_hex": "#868b8f",
+  "roof_hex": "#c5c5c5",
+  "side_px": [
+   1001,
+   470
+  ],
+  "hex_cal": "#3e3e3e",
+  "exposure_gain": 0.813
+ },
+ "OD34": {
+  "name": "ice cool white",
+  "hex": "#e7e7e7",
+  "side_hex": "#878c92",
+  "roof_hex": "#c5c5c5",
+  "side_px": [
+   1001,
+   470
+  ],
+  "hex_cal": "#d0d0d0",
+  "exposure_gain": 0.813
+ },
+ "BIYZL": {
+  "name": "amber terracotta with mystery black roof",
+  "hex": "#ae6355",
+  "side_hex": "#868b8f",
+  "roof_hex": "#c5c5c5",
+  "side_px": [
+   1001,
+   470
+  ],
+  "hex_cal": "#4d473e",
+  "exposure_gain": 0.813
+ },
+ "BIYZK": {
+  "name": "shadow grey with mystery black roof",
+  "hex": "#7d7d7d",
+  "side_hex": "#868b8f",
+  "roof_hex": "#c5c5c5",
+  "side_px": [
+   1001,
+   470
+  ],
+  "hex_cal": "#4a4a4a",
+  "exposure_gain": 0.813
+ },
+ "BIXNY": {
+  "name": "ice cool white with mystery black roof",
+  "hex": "#e6e6e6",
+  "side_hex": "#868b91",
+  "roof_hex": "#c5c5c5",
+  "side_px": [
+   1001,
+   470
+  ],
+  "hex_cal": "#4d4d4d",
+  "exposure_gain": 0.813
+ },
+ "_side_view": "view_3.jpg"
+}

@@ -1,0 +1,63 @@
+{
+ "OD34": {
+  "name": "Ice Cool White",
+  "hex": "#d6d9d9",
+  "side_hex": "#868b91",
+  "roof_hex": "#ffffff",
+  "side_px": [
+   1054,
+   519
+  ],
+  "hex_cal": "#d1d4d4",
+  "exposure_gain": 0.979
+ },
+ "TERRD": {
+  "name": "Zanskar Blue",
+  "hex": "#3d758e",
+  "side_hex": "#84898f",
+  "roof_hex": "#ffffff",
+  "side_px": [
+   1054,
+   519
+  ],
+  "hex_cal": "#21566e",
+  "exposure_gain": 0.979
+ },
+ "TEK23": {
+  "name": "Moonlight Silver",
+  "hex": "#d9dbd9",
+  "side_hex": "#858b91",
+  "roof_hex": "#ffffff",
+  "side_px": [
+   1054,
+   519
+  ],
+  "hex_cal": "#b1b6ba",
+  "exposure_gain": 0.979
+ },
+ "TED18": {
+  "name": "Outback Bronze",
+  "hex": "#686756",
+  "side_hex": "#84898f",
+  "roof_hex": "#ffffff",
+  "side_px": [
+   1054,
+   519
+  ],
+  "hex_cal": "#4c4c42",
+  "exposure_gain": 0.979
+ },
+ "TEB76": {
+  "name": "Fiery Red",
+  "hex": "#a64541",
+  "side_hex": "#85898f",
+  "roof_hex": "#ffffff",
+  "side_px": [
+   1054,
+   519
+  ],
+  "hex_cal": "#7b302f",
+  "exposure_gain": 0.979
+ },
+ "_side_view": "view_3.jpg"
+}

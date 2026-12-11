@@ -1,0 +1,123 @@
+{
+ "TERCA": {
+  "name": "caspian blue",
+  "hex": "#308ac7",
+  "side_hex": "#3480b1",
+  "roof_hex": "#282828",
+  "side_px": [
+   1007,
+   366
+  ],
+  "hex_cal": "#2f7fc6",
+  "exposure_gain": 2.679
+ },
+ "TEKAD": {
+  "name": "shadow grey",
+  "hex": "#6b6b6b",
+  "side_hex": "#616161",
+  "roof_hex": "#282828",
+  "side_px": [
+   1007,
+   366
+  ],
+  "hex_cal": "#616161",
+  "exposure_gain": 2.679
+ },
+ "TEK23": {
+  "name": "moonlight silver",
+  "hex": "#c9c8c6",
+  "side_hex": "#aaa9a7",
+  "roof_hex": "#272727",
+  "side_px": [
+   1007,
+   366
+  ],
+  "hex_cal": "#b6b6b6",
+  "exposure_gain": 2.679
+ },
+ "TED37": {
+  "name": "oasis yellow",
+  "hex": "#d0ab31",
+  "side_hex": "#b29436",
+  "roof_hex": "#282828",
+  "side_px": [
+   1007,
+   366
+  ],
+  "hex_cal": "#e7c03b",
+  "exposure_gain": 2.679
+ },
+ "OVC61": {
+  "name": "stealth black",
+  "hex": "#2b2b2b",
+  "side_hex": "#343434",
+  "roof_hex": "#282828",
+  "side_px": [
+   1007,
+   366
+  ],
+  "hex_cal": "#2e312f",
+  "exposure_gain": 2.679
+ },
+ "OD34": {
+  "name": "ice cool white",
+  "hex": "#ffffff",
+  "side_hex": "#d5d5d5",
+  "roof_hex": "#272727",
+  "side_px": [
+   1007,
+   366
+  ],
+  "hex_cal": "#fefefe",
+  "exposure_gain": 2.679
+ },
+ "BIYZM": {
+  "name": "oasis yellow with mystery black roof",
+  "hex": "#927925",
+  "side_hex": "#b29436",
+  "roof_hex": "#282828",
+  "side_px": [
+   1007,
+   366
+  ],
+  "hex_cal": "#cba63b",
+  "exposure_gain": 2.679
+ },
+ "BIYZK": {
+  "name": "shadow grey mystery black roof",
+  "hex": "#484848",
+  "side_hex": "#616161",
+  "roof_hex": "#282828",
+  "side_px": [
+   1007,
+   366
+  ],
+  "hex_cal": "#5e5e5e",
+  "exposure_gain": 2.679
+ },
+ "BIXYV": {
+  "name": "radiant red with mystery black roof",
+  "hex": "#77272b",
+  "side_hex": "#bb3338",
+  "roof_hex": "#282828",
+  "side_px": [
+   1007,
+   366
+  ],
+  "hex_cal": "#b72f32",
+  "exposure_gain": 2.679
+ },
+ "BIXNY": {
+  "name": "ice cool white with mystery black roof",
+  "hex": "#d0d0d0",
+  "side_hex": "#d5d5d5",
+  "roof_hex": "#282828",
+  "side_px": [
+   1007,
+   366
+  ],
+  "hex_cal": "#bdbdbd",
+  "exposure_gain": 2.679
+ },
+ "_side_view": "view_3.jpg"
+}

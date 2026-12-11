@@ -1,0 +1,75 @@
+{
+ "OQX1": {
+  "name": "pearl white",
+  "hex": "#dad8cc",
+  "side_hex": "#c4c1b8",
+  "roof_hex": "#d5d2c7",
+  "side_px": [
+   1092,
+   375
+  ],
+  "hex_cal": "#fefefa",
+  "exposure_gain": 1.822
+ },
+ "OVC61": {
+  "name": "stealth black",
+  "hex": "#242424",
+  "side_hex": "#444444",
+  "roof_hex": "#232323",
+  "side_px": [
+   1092,
+   376
+  ],
+  "hex_cal": "#050505",
+  "exposure_gain": 1.822
+ },
+ "TEK23": {
+  "name": "moonlight silver",
+  "hex": "#a1a19f",
+  "side_hex": "#c1c0be",
+  "roof_hex": "#818180",
+  "side_px": [
+   1092,
+   375
+  ],
+  "hex_cal": "#b6b6b5",
+  "exposure_gain": 1.822
+ },
+ "TEB53": {
+  "name": "river blue",
+  "hex": "#243453",
+  "side_hex": "#465883",
+  "roof_hex": "#25334e",
+  "side_px": [
+   1092,
+   376
+  ],
+  "hex_cal": "#1e3459",
+  "exposure_gain": 1.822
+ },
+ "TEDQT": {
+  "name": "mountain jade green",
+  "hex": "#364527",
+  "side_hex": "#586843",
+  "roof_hex": "#304023",
+  "side_px": [
+   1092,
+   374
+  ],
+  "hex_cal": "#2b421c",
+  "exposure_gain": 1.822
+ },
+ "TENBW": {
+  "name": "sunset red",
+  "hex": "#982426",
+  "side_hex": "#d73f44",
+  "roof_hex": "#893032",
+  "side_px": [
+   1092,
+   377
+  ],
+  "hex_cal": "#a80a0e",
+  "exposure_gain": 1.822
+ },
+ "_side_view": "view_3.jpg"
+}
