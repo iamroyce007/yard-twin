@@ -1,0 +1,855 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.9359253,
+     12.8396306
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 526.95
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.9513426,
+     12.8271299
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 722.9
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.9530539,
+     12.8323656
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 794.85
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.9537352,
+     12.8336471
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 893.82
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.9398199,
+     12.8302264
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 95.75
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.9370196,
+     12.8315915
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 64.12
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.9396804,
+     12.8343479
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 34.41
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.9497655,
+     12.8275326
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 549.84
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.9370036,
+     12.8230343
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 943.2
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.944326,
+     12.8377111
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 140.88
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.9438432,
+     12.8356451
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 35.16
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.9511978,
+     12.8403681
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 895.59
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.9403992,
+     12.8341858
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 35.04
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.9413058,
+     12.8221451
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 949.52
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.9460962,
+     12.8271665
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 312.99
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.9474803,
+     12.8291855
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 248.64
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.9358985,
+     12.8270201
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 571.92
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.9399272,
+     12.8230867
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 862.67
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.9459299,
+     12.8327945
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 128.94
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.9541965,
+     12.8331031
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 929.52
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.9526784,
+     12.832329
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 753.9
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.942899,
+     12.8355143
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 52.55
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.9485746,
+     12.835734
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 504.55
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.9361452,
+     12.8275222
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 514.33
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.9521312,
+     12.8352528
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 800.79
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.954159,
+     12.8391546
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 1144.61
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.9452594,
+     12.8336523
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 210.51
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.9532202,
+     12.8328102
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 819.53
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.9433926,
+     12.8238346
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 694.58
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.9384251,
+     12.8255084
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 631.82
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.9530861,
+     12.8399915
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 1063.3
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.9413756,
+     12.8222916
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 931.64
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.9436393,
+     12.825362
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 524.85
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.9372128,
+     12.8233168
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 905.61
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.9430171,
+     12.8388251
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 248.43
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.9448624,
+     12.83973
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 370.45
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.9476734,
+     12.8280662
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 326.67
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.9538264,
+     12.8306762
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 878.9
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.9435911,
+     12.8410166
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 492.14
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.952158,
+     12.8260367
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 857.2
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.9540088,
+     12.8339086
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 930.15
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.9367139,
+     12.8212612
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 1136.88
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.9398467,
+     12.8402948
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 468.62
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.9518523,
+     12.8388251
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 894.0
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.9458066,
+     12.829719
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 57.65
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.940984,
+     12.830331
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 60.74
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.9428508,
+     12.827041
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 397.01
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.9497709,
+     12.834076
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 514.32
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.9516538,
+     12.8327474
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 651.1
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.9522063,
+     12.8320256
+    ]
+   },
+   "properties": {
+    "status": "to_review",
+    "uncertainty": 1.6,
+    "confidence": 0.5,
+    "seen_other_dates": false,
+    "dist_to_slot_m": 699.83
+   }
+  }
+ ]
+}
