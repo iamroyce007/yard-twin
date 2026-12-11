@@ -1,0 +1,877 @@
+{
+ "findings": [
+  {
+   "item": 1,
+   "text": "Yard = 8 paved parts, 28.3 ha, grown from car clusters chained to the seed. Edges are pavement/vegetation transitions; fences and walls are not resolvable at 0.58 m and OSM maps no fence/wall here (13 OSM barriers in the area, all gates). OSM service roads cross the drawn boundary at 66 points: these are the candidate openings.",
+   "confidence": "medium",
+   "sources": [
+    "Esri 2025",
+    "Wayback 2020\u20132023",
+    "OSM"
+   ],
+   "crop": "data/inspection/crops/01_boundary.jpg",
+   "question": "Is the east strip (12.833, 79.950) and the south annex part of this yard? Where are the walls/fences?",
+   "data": {
+    "area_ha": 28.31,
+    "parts": 8,
+    "osm_crossings": 66
+   }
+  },
+  {
+   "item": 2,
+   "text": "No gate is mapped on the yard boundary itself. The nearest OSM gates are Daimler Gate No. 3 (access ?) 459 m away; Daimler Gate No. 2 (access ?) 460 m away; Daimler Gate No. 1 (private) 461 m away; lift_gate (private) 489 m away. The nearest public road is 84 m from the boundary. G1 (entry, plant side) and G2 (truck gate, road side) remain placement guesses; traffic direction through them cannot be seen at 0.58 m.",
+   "confidence": "low",
+   "sources": [
+    "OSM gates/barriers",
+    "OSM roads",
+    "Esri 2025"
+   ],
+   "crop": "data/inspection/crops/02_gates.jpg",
+   "question": "Where exactly are the VDS entry, truck entry, truck exit and staff gates, and which way does traffic flow? OSM names nearby gates 'Daimler Gate No. \u2026': which plant does this yard serve?",
+   "data": {
+    "osm_gates": [
+     {
+      "osm_id": "n14051725484",
+      "name": "Daimler Gate No. 3",
+      "barrier": "gate",
+      "access": null,
+      "lonlat": [
+       79.9478005,
+       12.8388004
+      ],
+      "dist_to_yard_m": 459
+     },
+     {
+      "osm_id": "n14051725485",
+      "name": "Daimler Gate No. 2",
+      "barrier": "gate",
+      "access": null,
+      "lonlat": [
+       79.9476492,
+       12.8389868
+      ],
+      "dist_to_yard_m": 460
+     },
+     {
+      "osm_id": "n11182488682",
+      "name": "Daimler Gate No. 1",
+      "barrier": "gate",
+      "access": "private",
+      "lonlat": [
+       79.9472519,
+       12.8393905
+      ],
+      "dist_to_yard_m": 461
+     },
+     {
+      "osm_id": "n11182458927",
+      "name": null,
+      "barrier": "lift_gate",
+      "access": "private",
+      "lonlat": [
+       79.9480064,
+       12.8389726
+      ],
+      "dist_to_yard_m": 489
+     },
+     {
+      "osm_id": "n3738845600",
+      "name": null,
+      "barrier": "lift_gate",
+      "access": "private",
+      "lonlat": [
+       79.9478604,
+       12.8391625
+      ],
+      "dist_to_yard_m": 490
+     },
+     {
+      "osm_id": "n14051750238",
+      "name": "Daimler Gate No. 1A",
+      "barrier": "gate",
+      "access": null,
+      "lonlat": [
+       79.9462161,
+       12.8407477
+      ],
+      "dist_to_yard_m": 528
+     },
+     {
+      "osm_id": "n11224644319",
+      "name": "Daimler Gate No. 4",
+      "barrier": "gate",
+      "access": "private",
+      "lonlat": [
+       79.9496759,
+       12.8364946
+      ],
+      "dist_to_yard_m": 565
+     },
+     {
+      "osm_id": "n3737146265",
+      "name": null,
+      "barrier": "gate",
+      "access": null,
+      "lonlat": [
+       79.9468104,
+       12.8412012
+      ],
+      "dist_to_yard_m": 601
+     }
+    ]
+   }
+  },
+  {
+   "item": 3,
+   "text": "45 parking zones. All detected rows are 90\u00b0 (no 60\u00b0/45\u00b0 herringbone pattern found; stall pitch 2.4\u20132.8 m). Painted lines were usable on: 2025-08-24 (363 slots), 2022-03-22 (6464 slots), 2020-05-23 (145 slots). The 2022-03-22 capture is the emptiest and shows most lines. Car types per zone cannot be read at 0.58 m; the plan comes from measured pitch and your zone rules.",
+   "confidence": "medium",
+   "sources": [
+    "Esri 2025",
+    "Wayback 2022 (empty)",
+    "Wayback 2020/2023"
+   ],
+   "crop": "data/inspection/crops/03_zones.jpg",
+   "question": "Confirm the car type per zone (D2) and whether any zone uses angled stalls.",
+   "data": {
+    "zones": [
+     {
+      "zone": "Z01",
+      "slots": 4339,
+      "bearing": 89.4,
+      "pitch": 2.46,
+      "type_plan": "HATCHBACK",
+      "confirmed": 319,
+      "probable": 1812,
+      "confidence": "medium"
+     },
+     {
+      "zone": "Z02",
+      "slots": 1577,
+      "bearing": 89.2,
+      "pitch": 2.6,
+      "type_plan": "SUV",
+      "confirmed": 106,
+      "probable": 824,
+      "confidence": "medium"
+     },
+     {
+      "zone": "Z03",
+      "slots": 791,
+      "bearing": 179.2,
+      "pitch": 2.6,
+      "type_plan": "SUV",
+      "confirmed": 10,
+      "probable": 476,
+      "confidence": "medium"
+     },
+     {
+      "zone": "Z06",
+      "slots": 193,
+      "bearing": 89.6,
+      "pitch": 2.5,
+      "type_plan": "SEDAN",
+      "confirmed": 20,
+      "probable": 123,
+      "confidence": "high"
+     },
+     {
+      "zone": "Z07",
+      "slots": 179,
+      "bearing": 89.1,
+      "pitch": 2.48,
+      "type_plan": "SEDAN",
+      "confirmed": 0,
+      "probable": 117,
+      "confidence": "medium"
+     },
+     {
+      "zone": "Z10",
+      "slots": 168,
+      "bearing": 88.8,
+      "pitch": 2.46,
+      "type_plan": "SEDAN",
+      "confirmed": 10,
+      "probable": 106,
+      "confidence": "medium"
+     },
+     {
+      "zone": "Z15",
+      "slots": 151,
+      "bearing": 89.8,
+      "pitch": 2.26,
+      "type_plan": "SEDAN",
+      "confirmed": 31,
+      "probable": 73,
+      "confidence": "medium"
+     },
+     {
+      "zone": "Z04",
+      "slots": 143,
+      "bearing": 87.6,
+      "pitch": 2.58,
+      "type_plan": "SEDAN",
+      "confirmed": 1,
+      "probable": 77,
+      "confidence": "medium"
+     },
+     {
+      "zone": "Z13",
+      "slots": 142,
+      "bearing": 89.7,
+      "pitch": 2.4,
+      "type_plan": "SEDAN",
+      "confirmed": 8,
+      "probable": 85,
+      "confidence": "medium"
+     },
+     {
+      "zone": "Z16",
+      "slots": 131,
+      "bearing": 89.9,
+      "pitch": 2.42,
+      "type_plan": "SEDAN",
+      "confirmed": 7,
+      "probable": 70,
+      "confidence": "medium"
+     },
+     {
+      "zone": "Z14",
+      "slots": 118,
+      "bearing": 179.2,
+      "pitch": 2.5,
+      "type_plan": "SEDAN",
+      "confirmed": 0,
+      "probable": 55,
+      "confidence": "medium"
+     },
+     {
+      "zone": "Z09",
+      "slots": 113,
+      "bearing": 87.6,
+      "pitch": 2.74,
+      "type_plan": "SEDAN",
+      "confirmed": 4,
+      "probable": 68,
+      "confidence": "medium"
+     },
+     {
+      "zone": "Z05",
+      "slots": 112,
+      "bearing": 0.2,
+      "pitch": 2.64,
+      "type_plan": "SEDAN",
+      "confirmed": 0,
+      "probable": 49,
+      "confidence": "medium"
+     },
+     {
+      "zone": "Z08",
+      "slots": 110,
+      "bearing": 88.8,
+      "pitch": 2.58,
+      "type_plan": "SEDAN",
+      "confirmed": 2,
+      "probable": 71,
+      "confidence": "medium"
+     },
+     {
+      "zone": "Z11",
+      "slots": 109,
+      "bearing": 89.9,
+      "pitch": 2.52,
+      "type_plan": "SEDAN",
+      "confirmed": 9,
+      "probable": 70,
+      "confidence": "high"
+     },
+     {
+      "zone": "Z18",
+      "slots": 102,
+      "bearing": 88.9,
+      "pitch": 2.48,
+      "type_plan": "SEDAN",
+      "confirmed": 3,
+      "probable": 41,
+      "confidence": "medium"
+     },
+     {
+      "zone": "Z17",
+      "slots": 100,
+      "bearing": 89.7,
+      "pitch": 2.48,
+      "type_plan": "SEDAN",
+      "confirmed": 14,
+      "probable": 41,
+      "confidence": "medium"
+     },
+     {
+      "zone": "Z19",
+      "slots": 71,
+      "bearing": 89.0,
+      "pitch": 2.7,
+      "type_plan": "SEDAN",
+      "confirmed": 11,
+      "probable": 44,
+      "confidence": "high"
+     },
+     {
+      "zone": "Z20",
+      "slots": 69,
+      "bearing": 87.6,
+      "pitch": 2.6,
+      "type_plan": "SEDAN",
+      "confirmed": 8,
+      "probable": 38,
+      "confidence": "medium"
+     },
+     {
+      "zone": "Z22",
+      "slots": 66,
+      "bearing": 89.4,
+      "pitch": 2.6,
+      "type_plan": "SUV",
+      "confirmed": 0,
+      "probable": 15,
+      "confidence": "low"
+     },
+     {
+      "zone": "Z21",
+      "slots": 62,
+      "bearing": 88.2,
+      "pitch": 2.54,
+      "type_plan": "SEDAN",
+      "confirmed": 10,
+      "probable": 38,
+      "confidence": "high"
+     },
+     {
+      "zone": "Z12",
+      "slots": 60,
+      "bearing": 179.6,
+      "pitch": 2.22,
+      "type_plan": "SEDAN",
+      "confirmed": 0,
+      "probable": 22,
+      "confidence": "low"
+     },
+     {
+      "zone": "Z39",
+      "slots": 36,
+      "bearing": 89.1,
+      "pitch": 2.6,
+      "type_plan": "SEDAN",
+      "confirmed": 0,
+      "probable": 10,
+      "confidence": "low"
+     },
+     {
+      "zone": "Z24",
+      "slots": 31,
+      "bearing": 0.2,
+      "pitch": 2.6,
+      "type_plan": "SEDAN",
+      "confirmed": 0,
+      "probable": 14,
+      "confidence": "medium"
+     },
+     {
+      "zone": "Z23",
+      "slots": 30,
+      "bearing": 89.1,
+      "pitch": 2.6,
+      "type_plan": "SEDAN",
+      "confirmed": 0,
+      "probable": 0,
+      "confidence": "low"
+     },
+     {
+      "zone": "Z37",
+      "slots": 29,
+      "bearing": 1.7,
+      "pitch": 2.6,
+      "type_plan": "SEDAN",
+      "confirmed": 0,
+      "probable": 8,
+      "confidence": "low"
+     },
+     {
+      "zone": "Z38",
+      "slots": 28,
+      "bearing": 102.6,
+      "pitch": 2.6,
+      "type_plan": "SEDAN",
+      "confirmed": 0,
+      "probable": 8,
+      "confidence": "low"
+     },
+     {
+      "zone": "Z27",
+      "slots": 26,
+      "bearing": 87.6,
+      "pitch": 2.6,
+      "type_plan": "SEDAN",
+      "confirmed": 0,
+      "probable": 4,
+      "confidence": "low"
+     },
+     {
+      "zone": "Z32",
+      "slots": 25,
+      "bearing": 89.2,
+      "pitch": 2.6,
+      "type_plan": "SEDAN",
+      "confirmed": 0,
+      "probable": 4,
+      "confidence": "low"
+     },
+     {
+      "zone": "Z29",
+      "slots": 24,
+      "bearing": 89.4,
+      "pitch": 2.6,
+      "type_plan": "SEDAN",
+      "confirmed": 0,
+      "probable": 4,
+      "confidence": "low"
+     },
+     {
+      "zone": "Z26",
+      "slots": 23,
+      "bearing": 179.6,
+      "pitch": 2.6,
+      "type_plan": "SEDAN",
+      "confirmed": 0,
+      "probable": 5,
+      "confidence": "low"
+     },
+     {
+      "zone": "Z28",
+      "slots": 21,
+      "bearing": 16.9,
+      "pitch": 2.6,
+      "type_plan": "SEDAN",
+      "confirmed": 0,
+      "probable": 3,
+      "confidence": "low"
+     },
+     {
+      "zone": "Z35",
+      "slots": 21,
+      "bearing": 89.5,
+      "pitch": 2.6,
+      "type_plan": "SEDAN",
+      "confirmed": 0,
+      "probable": 8,
+      "confidence": "low"
+     },
+     {
+      "zone": "Z43",
+      "slots": 20,
+      "bearing": 88.9,
+      "pitch": 2.6,
+      "type_plan": "SEDAN",
+      "confirmed": 0,
+      "probable": 4,
+      "confidence": "low"
+     },
+     {
+      "zone": "Z44",
+      "slots": 20,
+      "bearing": 85.0,
+      "pitch": 2.6,
+      "type_plan": "SEDAN",
+      "confirmed": 0,
+      "probable": 1,
+      "confidence": "low"
+     },
+     {
+      "zone": "Z31",
+      "slots": 14,
+      "bearing": 179.2,
+      "pitch": 3.2,
+      "type_plan": "SEDAN",
+      "confirmed": 1,
+      "probable": 7,
+      "confidence": "medium"
+     },
+     {
+      "zone": "Z25",
+      "slots": 9,
+      "bearing": 176.2,
+      "pitch": 2.6,
+      "type_plan": "SEDAN",
+      "confirmed": 0,
+      "probable": 1,
+      "confidence": "low"
+     },
+     {
+      "zone": "Z36",
+      "slots": 9,
+      "bearing": 7.3,
+      "pitch": 2.2,
+      "type_plan": "SEDAN",
+      "confirmed": 0,
+      "probable": 5,
+      "confidence": "medium"
+     },
+     {
+      "zone": "Z41",
+      "slots": 9,
+      "bearing": 89.0,
+      "pitch": 2.6,
+      "type_plan": "SEDAN",
+      "confirmed": 0,
+      "probable": 0,
+      "confidence": "low"
+     },
+     {
+      "zone": "Z42",
+      "slots": 9,
+      "bearing": 91.7,
+      "pitch": 2.6,
+      "type_plan": "SEDAN",
+      "confirmed": 0,
+      "probable": 2,
+      "confidence": "low"
+     },
+     {
+      "zone": "Z30",
+      "slots": 8,
+      "bearing": 89.6,
+      "pitch": 2.6,
+      "type_plan": "SEDAN",
+      "confirmed": 0,
+      "probable": 1,
+      "confidence": "low"
+     },
+     {
+      "zone": "Z40",
+      "slots": 8,
+      "bearing": 177.3,
+      "pitch": 2.6,
+      "type_plan": "SEDAN",
+      "confirmed": 0,
+      "probable": 0,
+      "confidence": "low"
+     },
+     {
+      "zone": "Z33",
+      "slots": 6,
+      "bearing": 89.6,
+      "pitch": 2.6,
+      "type_plan": "SEDAN",
+      "confirmed": 0,
+      "probable": 1,
+      "confidence": "low"
+     },
+     {
+      "zone": "Z34",
+      "slots": 6,
+      "bearing": 178.8,
+      "pitch": 3.14,
+      "type_plan": "SEDAN",
+      "confirmed": 0,
+      "probable": 2,
+      "confidence": "low"
+     },
+     {
+      "zone": "Z45",
+      "slots": 6,
+      "bearing": 4.3,
+      "pitch": 2.6,
+      "type_plan": "SEDAN",
+      "confirmed": 0,
+      "probable": 0,
+      "confidence": "low"
+     }
+    ]
+   }
+  },
+  {
+   "item": 4,
+   "text": "573 lane segments, 19.3 km; measured width median 10.0 m (widths known for 60%); 6.1 km at \u2265 8 m (wide enough for a car carrier). Sources: {'draft:skeleton': 118, 'draft:row-gap': 138, 'draft:connector': 244, 'osm': 73}. **Direction cannot be inferred:** car headings from imagery are axial (front/back not resolvable at 0.58 m), no painted arrows are visible, and long vehicles are too few per lane. All lanes stay two-way (low confidence). 463 dead ends in the graph.",
+   "confidence": "low",
+   "sources": [
+    "Esri 2025",
+    "Wayback 2022 (empty)",
+    "OSM service roads"
+   ],
+   "crop": "data/inspection/crops/04_lanes.jpg",
+   "question": "Which lanes/aisles are one-way, and in which direction? Speed limits?",
+   "data": {
+    "width_pct": [
+     4.0,
+     10.0,
+     24.0
+    ],
+    "km_ge_8m": 6.14,
+    "dead_ends": 463
+   }
+  },
+  {
+   "item": 5,
+   "text": "Long vehicles (YOLOv8-OBB 'large vehicle', \u2265 10 m) were found on 3 dates: 53 near the yard, 42 inside it (38 carrier-sized 16\u201325 m). They cluster at 10 places inside the yard; 3 places recur on \u2265 2 dates: 2 sightings at 12.83074, 79.94548 (heading 90\u00b0/270\u00b0, 33 m from nearest draft bay); 2 sightings at 12.83122, 79.94417 (heading 179\u00b0/359\u00b0, 8 m from nearest draft bay); 2 sightings at 12.83102, 79.94451 (heading 144\u00b0/324\u00b0, 48 m from nearest draft bay). Recurring positions are the best evidence for loading positions or staging. **Visual check of the crop:** on 2022-03-22 and 2023-05-19 a truck park south of the long shed (around 12.8310, 79.9445) holds about 25\u201330 trailers parked side by side (red/orange/white decks, ~20 m), plus a few angled in the yard behind it; on 2025-08-24 the same area is empty with painted stalls. The detector found only part of them (it misses tightly packed trailers). This is most likely the carrier staging park; the draft bays B2/B3 sit at its edge. Ramps and deck loading are not resolvable.",
+   "confidence": "medium",
+   "sources": [
+    "Wayback 2020\u20132025 (YOLO on each date)",
+    "Esri 2025"
+   ],
+   "crop": "data/inspection/crops/05_obl.jpg",
+   "question": "How many car carriers load in parallel, where do they stand and which way do they face? Is there a staging queue?",
+   "data": {
+    "per_date_near": {
+     "2020-02-14": 2,
+     "2022-03-22": 11,
+     "2023-05-19": 40
+    },
+    "per_date_inside": {
+     "2020-02-14": 1,
+     "2022-03-22": 7,
+     "2023-05-19": 34
+    },
+    "clusters": [
+     {
+      "x": 385563.96428571426,
+      "y": 1418651.6657142858,
+      "n": 2,
+      "sightings": 7,
+      "heading": 90.4999942556821,
+      "dates": [
+       "2022-03-22",
+       "2023-05-19"
+      ],
+      "lon": 79.94548379743877,
+      "lat": 12.830737906743416,
+      "nearest_bay_m": 33
+     },
+     {
+      "x": 385421.76666666666,
+      "y": 1418705.0566666669,
+      "n": 2,
+      "sightings": 15,
+      "heading": 178.8827459383812,
+      "dates": [
+       "2022-03-22",
+       "2023-05-19"
+      ],
+      "lon": 79.94417160417679,
+      "lat": 12.831215371218603,
+      "nearest_bay_m": 8
+     },
+     {
+      "x": 385458.4425,
+      "y": 1418682.795,
+      "n": 2,
+      "sightings": 4,
+      "heading": 143.52500649289922,
+      "dates": [
+       "2022-03-22",
+       "2023-05-19"
+      ],
+      "lon": 79.94451036765236,
+      "lat": 12.83101545400973,
+      "nearest_bay_m": 48
+     },
+     {
+      "x": 385170.18,
+      "y": 1419308.33,
+      "n": 1,
+      "sightings": 1,
+      "heading": 178.0,
+      "dates": [
+       "2020-02-14"
+      ],
+      "lon": 79.94183072765686,
+      "lat": 12.83666041420385,
+      "nearest_bay_m": 580
+     },
+     {
+      "x": 385164.29,
+      "y": 1419277.41,
+      "n": 1,
+      "sightings": 1,
+      "heading": 1.0,
+      "dates": [
+       "2022-03-22"
+      ],
+      "lon": 79.94177762635098,
+      "lat": 12.836380639346201,
+      "nearest_bay_m": 555
+     },
+     {
+      "x": 385245.42,
+      "y": 1418654.54,
+      "n": 1,
+      "sightings": 1,
+      "heading": 91.39999999999999,
+      "dates": [
+       "2022-03-22"
+      ],
+      "lon": 79.94254868758607,
+      "lat": 12.830752104958881,
+      "nearest_bay_m": 176
+     },
+     {
+      "x": 385279.96,
+      "y": 1418654.62,
+      "n": 1,
+      "sightings": 1,
+      "heading": 90.4,
+      "dates": [
+       "2022-03-22"
+      ],
+      "lon": 79.9428669288874,
+      "lat": 12.830754108139825,
+      "nearest_bay_m": 143
+     },
+     {
+      "x": 385523.8,
+      "y": 1418656.4466666665,
+      "n": 1,
+      "sightings": 6,
+      "heading": 94.53323554360956,
+      "dates": [
+       "2023-05-19"
+      ],
+      "lon": 79.94511355171201,
+      "lat": 12.830779648091767,
+      "nearest_bay_m": 30
+     },
+     {
+      "x": 385607.85333333333,
+      "y": 1418685.3066666666,
+      "n": 1,
+      "sightings": 3,
+      "heading": 8.266667629423784,
+      "dates": [
+       "2023-05-19"
+      ],
+      "lon": 79.94588691575129,
+      "lat": 12.831043686208265,
+      "nearest_bay_m": 64
+     },
+     {
+      "x": 385400.49,
+      "y": 1418706.7466666668,
+      "n": 1,
+      "sightings": 3,
+      "heading": 1.4333333182904824,
+      "dates": [
+       "2023-05-19"
+      ],
+      "lon": 79.9439755012406,
+      "lat": 12.831229863580152,
+      "nearest_bay_m": 15
+     }
+    ]
+   }
+  },
+  {
+   "item": 6,
+   "text": "Truck positions vs lane graph: 22/42 long vehicles inside the yard lie within 6 m of a lane (52%); headings agree with the lane bearing (\u00b1 20\u00b0, axial) for 77% of those. Too few sightings to reconstruct the gate \u2192 staging \u2192 bay \u2192 exit sequence; it stays the shortest truck path.",
+   "confidence": "low",
+   "sources": [
+    "Wayback 2020\u20132025 (YOLO)",
+    "lane graph"
+   ],
+   "crop": null,
+   "question": "Describe the truck route: which gate in, where they wait, and which gate out.",
+   "data": {
+    "n": 42,
+    "on": 22,
+    "pct": 0.5238095238095238,
+    "aligned": 17,
+    "aligned_pct": 0.7727272727272727
+   }
+  },
+  {
+   "item": 7,
+   "text": "No inspection line, Stop 1 or VDS booth is identifiable at 0.58 m (they are small structures or painted areas). Stop 1 and the inspection point are placed 33 m and 78 m inside G1 as assumptions. Cars arriving from the plant side (north/north-west) is inferred from the plant location only.",
+   "confidence": "low",
+   "sources": [
+    "Esri 2025",
+    "OSM"
+   ],
+   "crop": "data/inspection/crops/07_entry.jpg",
+   "question": "Where are VDS, Stop 1 and the inspection area, and how do cars come from the plant?",
+   "data": {}
+  },
+  {
+   "item": 8,
+   "text": "23 obstructions in the annotations (imagery roof mask + OSM); 15 OSM buildings intersect the yard. Tree belts are clear in all dates (vegetation masked by excess-green). Poles, drains, containers and stored material are below resolution or indistinguishable from parked cars. Building heights: no OSM tags, so 9 m / 4 m assumed; shadow-length estimation needs capture time, which Wayback metadata does not give.",
+   "confidence": "medium",
+   "sources": [
+    "Esri 2025",
+    "OSM buildings",
+    "Wayback 2020\u20132023"
+   ],
+   "crop": "data/inspection/crops/08_obstructions.jpg",
+   "question": "Any fixed obstructions (poles, drains, containers) we should block out?",
+   "data": {
+    "obstructions": 23,
+    "osm_buildings_in_yard": 15
+   }
+  },
+  {
+   "item": 9,
+   "text": "Cars in zones by date: 2020-02-14 5,822, 2020-05-23 4,843, 2022-03-22 713, 2023-05-19 5,393, 2023-05-19 5,373, 2023-05-19 5,405, 2025-08-24 6,662. Zones that became used since 2020-02-14: Z06 (5\u2192127), Z14 (14\u2192104), Z18 (16\u219263). Sentinel-2 (32 scenes 2023\u20132025) shows no large-scale change of the paved area; its 10 m brightness index does not track car density (R\u00b2 0.047 vs Esri counts), so it is not used for occupancy.",
+   "confidence": "medium",
+   "sources": [
+    "Wayback 2020\u20132025",
+    "Sentinel-2"
+   ],
+   "crop": "data/inspection/crops/09_changes.jpg",
+   "question": null,
+   "data": {
+    "grown_zones": [
+     [
+      "Z18",
+      16,
+      63
+     ],
+     [
+      "Z14",
+      14,
+      104
+     ],
+     [
+      "Z06",
+      5,
+      127
+     ]
+    ]
+   }
+  },
+  {
+   "item": 10,
+   "text": "Open questions: (1) Z12 (59 slots) is not reachable from the lane graph; it may be a ribbed roof, not parking. (2) East strip next to the east warehouse (12.833, 79.950): part of this yard or another site? (3) South annex below the access road: parking or shed roof? (4) Which plant does the yard serve? OSM names gates nearby 'Daimler Gate No. 1/4/5/6'.",
+   "confidence": "low",
+   "sources": [
+    "Esri 2025",
+    "OSM",
+    "lane graph"
+   ],
+   "crop": "data/inspection/crops/10_unknowns_Z12.jpg",
+   "question": "See the list.",
+   "data": {}
+  }
+ ],
+ "sources_blocked": [
+  {
+   "source": "Google Maps / Google Earth satellite",
+   "status": "not inspected",
+   "reason": "the session's browser cannot open google.com (navigation refused); no GOOGLE_MAPS_API_KEY given"
+  },
+  {
+   "source": "Bing Maps Aerial",
+   "status": "not inspected",
+   "reason": "bing.com refused in the session's browser; no API key given"
+  },
+  {
+   "source": "Google Street View / user photos",
+   "status": "not inspected",
+   "reason": "as Google Maps"
+  }
+ ],
+ "annotation_updates": 646
+}
