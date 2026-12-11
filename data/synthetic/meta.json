@@ -1,0 +1,30 @@
+{
+  "seed": 42,
+  "days": 30,
+  "start": "2026-11-02T00:00:00",
+  "daily_arrivals_mean": 777,
+  "usable_slots": 8387,
+  "mean_dwell_days": 8.1,
+  "dwell_target_days": {
+    "Kwid": 11.3,
+    "Kiger": 7.7,
+    "Triber": 4.0,
+    "Duster": 15.0
+  },
+  "model_share": {
+    "Kwid": 0.1796,
+    "Kiger": 0.2191,
+    "Triber": 0.4217,
+    "Duster": 0.1796
+  },
+  "counts": {
+    "models": 39,
+    "model_demand": 39,
+    "initial_stock": 6243,
+    "arrivals": 22892,
+    "trucks": 3295,
+    "orders": 22405,
+    "drivers": 20
+  },
+  "cars_ordered": 22742
+}

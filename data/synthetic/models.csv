@@ -1,0 +1,40 @@
+model,variant,body_type,colours,share
+Kwid,Evolution MT,HATCHBACK,Ice Cool White|Fiery Red|Moonlight Silver|Zanskar Blue|Outback Bronze,0.0449
+Kwid,Evolution AMT,HATCHBACK,Ice Cool White|Fiery Red|Moonlight Silver|Zanskar Blue|Outback Bronze,0.0449
+Kwid,Climber MT,HATCHBACK,Ice Cool White dual-tone|Fiery Red dual-tone|Moonlight Silver dual-tone|Zanskar Blue dual-tone,0.0449
+Kwid,Climber AMT,HATCHBACK,Ice Cool White dual-tone|Fiery Red dual-tone|Moonlight Silver dual-tone|Zanskar Blue dual-tone,0.0449
+Kiger,Authentic 1.0 MT,HATCHBACK,Oasis Yellow|Shadow Grey|Caspian Blue|Ice Cool White|Moonlight Silver|Stealth Black|Radiant Red,0.01685
+Kiger,Evolution 1.0 MT,HATCHBACK,Oasis Yellow|Shadow Grey|Caspian Blue|Ice Cool White|Moonlight Silver|Stealth Black|Radiant Red,0.01685
+Kiger,Evolution 1.0 AMT,HATCHBACK,Oasis Yellow|Shadow Grey|Caspian Blue|Ice Cool White|Moonlight Silver|Stealth Black|Radiant Red,0.01685
+Kiger,Evolution+ 1.0 AMT,HATCHBACK,Oasis Yellow|Shadow Grey|Caspian Blue|Ice Cool White|Moonlight Silver|Stealth Black|Radiant Red,0.01685
+Kiger,Evolution+ 1.0 MT,HATCHBACK,Oasis Yellow|Shadow Grey|Caspian Blue|Ice Cool White|Moonlight Silver|Stealth Black|Radiant Red,0.01685
+Kiger,Evolution+ 1.0 Turbo MT,HATCHBACK,Oasis Yellow|Shadow Grey|Caspian Blue|Ice Cool White|Moonlight Silver|Stealth Black|Radiant Red,0.01685
+Kiger,Techno 1.0 MT,HATCHBACK,Oasis Yellow|Shadow Grey|Caspian Blue|Ice Cool White|Moonlight Silver|Stealth Black|Radiant Red|Oasis Yellow dual-tone|Shadow Grey dual-tone|Ice Cool White dual-tone|Radiant Red dual-tone,0.01685
+Kiger,Techno 1.0 AMT,HATCHBACK,Oasis Yellow|Shadow Grey|Caspian Blue|Ice Cool White|Moonlight Silver|Stealth Black|Radiant Red|Oasis Yellow dual-tone|Shadow Grey dual-tone|Ice Cool White dual-tone|Radiant Red dual-tone,0.01685
+Kiger,Techno 1.0 Turbo MT,HATCHBACK,Oasis Yellow|Shadow Grey|Caspian Blue|Ice Cool White|Moonlight Silver|Stealth Black|Radiant Red|Oasis Yellow dual-tone|Shadow Grey dual-tone|Ice Cool White dual-tone|Radiant Red dual-tone,0.01685
+Kiger,Techno 1.0 Turbo CVT,HATCHBACK,Oasis Yellow|Shadow Grey|Caspian Blue|Ice Cool White|Moonlight Silver|Stealth Black|Radiant Red|Oasis Yellow dual-tone|Shadow Grey dual-tone|Ice Cool White dual-tone|Radiant Red dual-tone,0.01685
+Kiger,Emotion 1.0 MT,HATCHBACK,Oasis Yellow|Shadow Grey|Caspian Blue|Ice Cool White|Moonlight Silver|Stealth Black|Radiant Red|Oasis Yellow dual-tone|Shadow Grey dual-tone|Ice Cool White dual-tone|Radiant Red dual-tone,0.01685
+Kiger,Emotion 1.0 Turbo MT,HATCHBACK,Oasis Yellow|Shadow Grey|Caspian Blue|Ice Cool White|Moonlight Silver|Stealth Black|Radiant Red|Oasis Yellow dual-tone|Shadow Grey dual-tone|Ice Cool White dual-tone|Radiant Red dual-tone,0.01685
+Kiger,Emotion 1.0 Turbo CVT,HATCHBACK,Oasis Yellow|Shadow Grey|Caspian Blue|Ice Cool White|Moonlight Silver|Stealth Black|Radiant Red|Oasis Yellow dual-tone|Shadow Grey dual-tone|Ice Cool White dual-tone|Radiant Red dual-tone,0.01685
+Triber,Authentic,HATCHBACK,Amber Terracotta|Shadow Grey|Zanskar Blue|Ice Cool White|Moonlight Silver|Stealth Black,0.06024
+Triber,Evolution,HATCHBACK,Amber Terracotta|Shadow Grey|Zanskar Blue|Ice Cool White|Moonlight Silver|Stealth Black,0.06024
+Triber,Techno,HATCHBACK,Amber Terracotta|Shadow Grey|Zanskar Blue|Ice Cool White|Moonlight Silver|Stealth Black,0.06024
+Triber,Emotion,HATCHBACK,Amber Terracotta|Shadow Grey|Zanskar Blue|Ice Cool White|Moonlight Silver|Stealth Black,0.06024
+Triber,Evolution Turbo,HATCHBACK,Amber Terracotta|Shadow Grey|Zanskar Blue|Ice Cool White|Moonlight Silver|Stealth Black,0.06024
+Triber,Techno Turbo,HATCHBACK,Amber Terracotta|Shadow Grey|Zanskar Blue|Ice Cool White|Moonlight Silver|Stealth Black,0.06024
+Triber,Emotion Turbo,HATCHBACK,Amber Terracotta|Shadow Grey|Zanskar Blue|Ice Cool White|Moonlight Silver|Stealth Black|Ice Cool White dual-tone|Shadow Grey dual-tone|Amber Terracotta dual-tone,0.06024
+Duster,Authentic 1.0T MT,SEDAN,Pearl White|Moonlight Silver|Stealth Black,0.01197
+Duster,Evolution 1.0T MT,SEDAN,Pearl White|Moonlight Silver|Stealth Black,0.01197
+Duster,Evolution 1.3T MT,SEDAN,Pearl White|Moonlight Silver|Stealth Black,0.01197
+Duster,Evolution 1.3T DCT,SEDAN,Pearl White|Moonlight Silver|Stealth Black,0.01197
+Duster,Evolution 1.8 Hybrid AT,SEDAN,Pearl White|Moonlight Silver|Stealth Black,0.01197
+Duster,Adventure 1.0T MT,SEDAN,Pearl White|Moonlight Silver|Stealth Black|River Blue|Sunset Red|Mountain Jade Green|Pearl White dual-tone|River Blue dual-tone|Sunset Red dual-tone|Mountain Jade Green dual-tone,0.01197
+Duster,Adventure 1.3T MT,SEDAN,Pearl White|Moonlight Silver|Stealth Black|River Blue|Sunset Red|Mountain Jade Green|Pearl White dual-tone|River Blue dual-tone|Sunset Red dual-tone|Mountain Jade Green dual-tone,0.01197
+Duster,Adventure 1.3T DCT,SEDAN,Pearl White|Moonlight Silver|Stealth Black|River Blue|Sunset Red|Mountain Jade Green|Pearl White dual-tone|River Blue dual-tone|Sunset Red dual-tone|Mountain Jade Green dual-tone,0.01197
+Duster,Techno 1.8 Hybrid AT,SEDAN,Pearl White|Moonlight Silver|Stealth Black|River Blue|Sunset Red|Mountain Jade Green|Pearl White dual-tone|River Blue dual-tone|Sunset Red dual-tone|Mountain Jade Green dual-tone,0.01197
+Duster,Techno+ 1.3T MT,SEDAN,Pearl White|Moonlight Silver|Stealth Black|River Blue|Sunset Red|Mountain Jade Green|Pearl White dual-tone|River Blue dual-tone|Sunset Red dual-tone|Mountain Jade Green dual-tone,0.01197
+Duster,Techno+ 1.3T DCT,SEDAN,Pearl White|Moonlight Silver|Stealth Black|River Blue|Sunset Red|Mountain Jade Green|Pearl White dual-tone|River Blue dual-tone|Sunset Red dual-tone|Mountain Jade Green dual-tone,0.01197
+Duster,Iconic 1.3T MT,SEDAN,Pearl White|Moonlight Silver|Stealth Black|River Blue|Sunset Red|Mountain Jade Green|Pearl White dual-tone|River Blue dual-tone,0.01197
+Duster,Iconic 1.3T DCT,SEDAN,Pearl White|Moonlight Silver|Stealth Black|River Blue|Sunset Red|Mountain Jade Green|Pearl White dual-tone|River Blue dual-tone,0.01197
+Duster,Emotion 1.8 Hybrid AT,SEDAN,Pearl White|Moonlight Silver|Stealth Black|River Blue|Sunset Red|Mountain Jade Green|Pearl White dual-tone|River Blue dual-tone|Sunset Red dual-tone|Mountain Jade Green dual-tone,0.01197
+Duster,Iconic Launch Edition,SEDAN,Mountain Jade Green,0.01197

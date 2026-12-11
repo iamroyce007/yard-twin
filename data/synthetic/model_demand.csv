@@ -1,0 +1,40 @@
+model,variant,avg_daily_dispatch,frequency_rank
+Triber,Emotion Turbo,46.8,1
+Triber,Authentic,46.8,2
+Triber,Evolution,46.8,3
+Triber,Techno,46.8,4
+Triber,Emotion,46.8,5
+Triber,Evolution Turbo,46.8,6
+Triber,Techno Turbo,46.8,7
+Kwid,Evolution MT,34.89,8
+Kwid,Evolution AMT,34.89,9
+Kwid,Climber MT,34.89,10
+Kwid,Climber AMT,34.89,11
+Kiger,Authentic 1.0 MT,13.1,12
+Kiger,Evolution 1.0 MT,13.1,13
+Kiger,Evolution 1.0 AMT,13.1,14
+Kiger,Evolution+ 1.0 AMT,13.1,15
+Kiger,Evolution+ 1.0 MT,13.1,16
+Kiger,Evolution+ 1.0 Turbo MT,13.1,17
+Kiger,Techno 1.0 MT,13.1,18
+Kiger,Techno 1.0 AMT,13.1,19
+Kiger,Techno 1.0 Turbo MT,13.1,20
+Kiger,Techno 1.0 Turbo CVT,13.1,21
+Kiger,Emotion 1.0 MT,13.1,22
+Kiger,Emotion 1.0 Turbo MT,13.1,23
+Kiger,Emotion 1.0 Turbo CVT,13.1,24
+Duster,Adventure 1.0T MT,9.3,25
+Duster,Adventure 1.3T MT,9.3,26
+Duster,Adventure 1.3T DCT,9.3,27
+Duster,Techno 1.8 Hybrid AT,9.3,28
+Duster,Techno+ 1.3T MT,9.3,29
+Duster,Techno+ 1.3T DCT,9.3,30
+Duster,Iconic 1.3T MT,9.3,31
+Duster,Iconic 1.3T DCT,9.3,32
+Duster,Emotion 1.8 Hybrid AT,9.3,33
+Duster,Iconic Launch Edition,9.3,34
+Duster,Authentic 1.0T MT,9.3,35
+Duster,Evolution 1.0T MT,9.3,36
+Duster,Evolution 1.3T MT,9.3,37
+Duster,Evolution 1.3T DCT,9.3,38
+Duster,Evolution 1.8 Hybrid AT,9.3,39

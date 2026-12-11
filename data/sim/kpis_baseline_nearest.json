@@ -1,0 +1,124 @@
+{
+  "trucks": 3295,
+  "tat_min": {
+    "n": 3295,
+    "mean": 55.19,
+    "p50": 53.42,
+    "p90": 63.01,
+    "max": 97.81
+  },
+  "tat_waiting_min": {
+    "n": 3295,
+    "mean": 0.2,
+    "p50": 0.0,
+    "p90": 0.0,
+    "max": 26.86
+  },
+  "tat_picking_min": {
+    "n": 3295,
+    "mean": 20.94,
+    "p50": 21.0,
+    "p90": 27.16,
+    "max": 45.69
+  },
+  "tat_loading_min": {
+    "n": 3295,
+    "mean": 19.11,
+    "p50": 19.5,
+    "p90": 25.45,
+    "max": 33.14
+  },
+  "tat_exit_min": {
+    "n": 3295,
+    "mean": 13.04,
+    "p50": 13.17,
+    "p90": 13.17,
+    "max": 13.17
+  },
+  "cars_per_truck": {
+    "n": 3295,
+    "mean": 6.85,
+    "p50": 7.0,
+    "p90": 8.0,
+    "max": 8.0
+  },
+  "load_factor": 0.9651,
+  "order_fill": 0.9922,
+  "pick_distance_m": {
+    "n": 22565,
+    "mean": 1297.4,
+    "p50": 1153.68,
+    "p90": 2332.1,
+    "max": 4072.96
+  },
+  "pick_time_min": {
+    "n": 22565,
+    "mean": 8.11,
+    "p50": 7.39,
+    "p90": 12.69,
+    "max": 20.25
+  },
+  "relocations_per_pick": 0.238,
+  "alloc_distance_m": {
+    "n": 22892,
+    "mean": 1764.19,
+    "p50": 1715.19,
+    "p90": 2251.68,
+    "max": 2712.02
+  },
+  "alloc_fallback": 9463,
+  "alloc_overflow": 0,
+  "alloc_ms": {
+    "n": 22892,
+    "mean": 0.46,
+    "p50": 0.39,
+    "p90": 0.66,
+    "max": 23.41
+  },
+  "fifo_violations": 22061,
+  "fifo_violation_rate": 0.9777,
+  "shortage_lines": 177,
+  "shortage_cars": 177,
+  "dwell_days_shipped": {
+    "n": 22565,
+    "mean": 3.67,
+    "p50": 0.67,
+    "p90": 12.28,
+    "max": 53.37
+  },
+  "alerts": {
+    "TYPE_NEARLY_FULL": 427,
+    "WRONG_SLOT": 49,
+    "SHORTAGE": 177
+  },
+  "occupancy_end": {
+    "SUV": {
+      "slots": 2180,
+      "used": 482,
+      "free": 1698,
+      "utilisation": 0.2211
+    },
+    "SEDAN": {
+      "slots": 2186,
+      "used": 2067,
+      "free": 119,
+      "utilisation": 0.9456
+    },
+    "HATCHBACK": {
+      "slots": 4021,
+      "used": 4021,
+      "free": 0,
+      "utilisation": 1.0
+    }
+  },
+  "stock_age_end_days": {
+    "mean": 24.82,
+    "p90": 44.29,
+    "over_threshold": 3943
+  },
+  "occupancy_mean": {
+    "SUV": 0.1513,
+    "SEDAN": 0.9368,
+    "HATCHBACK": 0.9994
+  }
+}
