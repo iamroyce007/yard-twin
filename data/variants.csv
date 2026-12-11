@@ -1,0 +1,40 @@
+model,variant,trim,price_lakh,price_basis,price_note
+Kwid,Evolution MT,Evolution,4.53,ex-showroom,
+Kwid,Evolution AMT,Evolution,4.90,ex-showroom,
+Kwid,Climber MT,Climber,5.15,ex-showroom,
+Kwid,Climber AMT,Climber,5.61,ex-showroom,
+Kiger,Authentic 1.0 MT,Authentic,6.35,on-road Delhi,
+Kiger,Evolution 1.0 MT,Evolution,7.39,on-road Delhi,
+Kiger,Evolution 1.0 AMT,Evolution,7.88,on-road Delhi,
+Kiger,Evolution+ 1.0 AMT,Evolution+,8.40,on-road Delhi,
+Kiger,Evolution+ 1.0 MT,Evolution+,8.89,on-road Delhi,
+Kiger,Evolution+ 1.0 Turbo MT,Evolution+,8.89,on-road Delhi,
+Kiger,Techno 1.0 MT,Techno,8.52,on-road Delhi,
+Kiger,Techno 1.0 AMT,Techno,9.08,on-road Delhi,
+Kiger,Techno 1.0 Turbo MT,Techno,9.52,on-road Delhi,
+Kiger,Techno 1.0 Turbo CVT,Techno,10.53,on-road Delhi,
+Kiger,Emotion 1.0 MT,Emotion,9.52,on-road Delhi,
+Kiger,Emotion 1.0 Turbo MT,Emotion,10.53,on-road Delhi,
+Kiger,Emotion 1.0 Turbo CVT,Emotion,12.11,on-road Delhi,
+Triber,Authentic,Authentic,,,price not confirmed; transmission not confirmed
+Triber,Evolution,Evolution,,,price not confirmed; transmission not confirmed
+Triber,Techno,Techno,,,price not confirmed; transmission not confirmed
+Triber,Emotion,Emotion,,,price not confirmed; transmission not confirmed
+Triber,Evolution Turbo,Evolution Turbo,,,"price not confirmed (Turbo range reported about 7.84-8.99, not assigned per variant); transmission not confirmed"
+Triber,Techno Turbo,Techno Turbo,,,"price not confirmed (Turbo range reported about 7.84-8.99, not assigned per variant); transmission not confirmed"
+Triber,Emotion Turbo,Emotion Turbo,,,"price not confirmed (Turbo range reported about 7.84-8.99, not assigned per variant); transmission not confirmed"
+Duster,Authentic 1.0T MT,Authentic,10.49,ex-showroom,
+Duster,Evolution 1.0T MT,Evolution,11.69,ex-showroom,
+Duster,Evolution 1.3T MT,Evolution,12.99,ex-showroom,
+Duster,Evolution 1.3T DCT,Evolution,14.49,ex-showroom,
+Duster,Evolution 1.8 Hybrid AT,Evolution,16.99,ex-showroom,introductory price to 31 Dec 2026
+Duster,Adventure 1.0T MT,Adventure,12.99,ex-showroom,
+Duster,Adventure 1.3T MT,Adventure,13.99,ex-showroom,
+Duster,Adventure 1.3T DCT,Adventure,15.39,ex-showroom,
+Duster,Techno 1.8 Hybrid AT,Techno,18.99,ex-showroom,introductory price to 31 Dec 2026; Techno petrol variants not confirmed
+Duster,Techno+ 1.3T MT,Techno+,15.29,ex-showroom,
+Duster,Techno+ 1.3T DCT,Techno+,16.69,ex-showroom,
+Duster,Iconic 1.3T MT,Iconic,16.99,ex-showroom,
+Duster,Iconic 1.3T DCT,Iconic,18.49,ex-showroom,
+Duster,Emotion 1.8 Hybrid AT,Emotion,19.49,ex-showroom,introductory price to 31 Dec 2026
+Duster,Iconic Launch Edition,Iconic Launch Edition,,,"limited 2026 units, Mountain Jade Green; price not confirmed"

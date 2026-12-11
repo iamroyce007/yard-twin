@@ -1,0 +1,5 @@
+model,body,length_mm,width_mm,height_mm,wheelbase_mm,production_2025,plant,note
+Kwid,Hatchback,3731,1579,1474,2422,11869,Chennai/Oragadam,
+Kiger,Compact SUV,3990,1750,1605,2500,14479,Chennai/Oragadam,
+Triber,7-seat MPV,3990,1739,1643,2636,27864,Chennai/Oragadam,
+Duster,Midsize SUV,4343,1813,1659,2657,,Chennai/Oragadam,"production_2025 null: launched Mar 2026. Width differs by source; 1813 mm without mirrors used."
