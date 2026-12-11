@@ -1,0 +1,156 @@
+[
+ {
+  "fill": 0.7,
+  "trucks": 242,
+  "tat_mean": 54.47,
+  "tat_p90": 62.84,
+  "pick_time_mean": 9.94,
+  "pick_dist_mean": 1844.28,
+  "relocations": 0.05,
+  "park_dist_mean": 1117.42,
+  "fallback": 0,
+  "yard_full": 0,
+  "initial": {
+   "cars": 5870,
+   "dropped": 0
+  },
+  "start_utilisation": {
+   "SUV": 0.7358,
+   "SEDAN": 0.7278,
+   "HATCHBACK": 0.6653
+  },
+  "wall_s": 15.9
+ },
+ {
+  "fill": 0.75,
+  "trucks": 242,
+  "tat_mean": 54.51,
+  "tat_p90": 62.65,
+  "pick_time_mean": 9.96,
+  "pick_dist_mean": 1850.42,
+  "relocations": 0.047,
+  "park_dist_mean": 1121.29,
+  "fallback": 0,
+  "yard_full": 0,
+  "initial": {
+   "cars": 6290,
+   "dropped": 0
+  },
+  "start_utilisation": {
+   "SUV": 0.7876,
+   "SEDAN": 0.7786,
+   "HATCHBACK": 0.714
+  },
+  "wall_s": 18.6
+ },
+ {
+  "fill": 0.8,
+  "trucks": 242,
+  "tat_mean": 54.23,
+  "tat_p90": 61.78,
+  "pick_time_mean": 9.86,
+  "pick_dist_mean": 1828.29,
+  "relocations": 0.041,
+  "park_dist_mean": 1120.76,
+  "fallback": 0,
+  "yard_full": 0,
+  "initial": {
+   "cars": 6709,
+   "dropped": 0
+  },
+  "start_utilisation": {
+   "SUV": 0.8436,
+   "SEDAN": 0.8266,
+   "HATCHBACK": 0.7618
+  },
+  "wall_s": 18.6
+ },
+ {
+  "fill": 0.85,
+  "trucks": 242,
+  "tat_mean": 54.53,
+  "tat_p90": 62.59,
+  "pick_time_mean": 10.0,
+  "pick_dist_mean": 1853.57,
+  "relocations": 0.067,
+  "park_dist_mean": 1118.26,
+  "fallback": 0,
+  "yard_full": 0,
+  "initial": {
+   "cars": 7128,
+   "dropped": 0
+  },
+  "start_utilisation": {
+   "SUV": 0.8982,
+   "SEDAN": 0.8728,
+   "HATCHBACK": 0.8112
+  },
+  "wall_s": 18.9
+ },
+ {
+  "fill": 0.9,
+  "trucks": 242,
+  "tat_mean": 55.46,
+  "tat_p90": 64.85,
+  "pick_time_mean": 9.98,
+  "pick_dist_mean": 1843.24,
+  "relocations": 0.08,
+  "park_dist_mean": 1119.08,
+  "fallback": 0,
+  "yard_full": 0,
+  "initial": {
+   "cars": 7548,
+   "dropped": 0
+  },
+  "start_utilisation": {
+   "SUV": 0.9472,
+   "SEDAN": 0.93,
+   "HATCHBACK": 0.858
+  },
+  "wall_s": 20.2
+ },
+ {
+  "fill": 0.95,
+  "trucks": 242,
+  "tat_mean": 54.76,
+  "tat_p90": 63.96,
+  "pick_time_mean": 10.08,
+  "pick_dist_mean": 1827.69,
+  "relocations": 0.195,
+  "park_dist_mean": 1096.22,
+  "fallback": 5,
+  "yard_full": 11520,
+  "initial": {
+   "cars": 7961,
+   "dropped": 6
+  },
+  "start_utilisation": {
+   "SUV": 1.0,
+   "SEDAN": 0.978,
+   "HATCHBACK": 0.906
+  },
+  "wall_s": 21.8
+ },
+ {
+  "fill": 1.0,
+  "trucks": 242,
+  "tat_mean": 54.98,
+  "tat_p90": 64.7,
+  "pick_time_mean": 10.08,
+  "pick_dist_mean": 1821.55,
+  "relocations": 0.212,
+  "park_dist_mean": 1111.16,
+  "fallback": 25,
+  "yard_full": 18522,
+  "initial": {
+   "cars": 8206,
+   "dropped": 181
+  },
+  "start_utilisation": {
+   "SUV": 1.0,
+   "SEDAN": 1.0,
+   "HATCHBACK": 0.955
+  },
+  "wall_s": 15.2
+ }
+]
