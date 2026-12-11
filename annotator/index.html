@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Yard annotator — yard-twin</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/vendor/leaflet.css">
+<link rel="stylesheet" href="/vendor/leaflet-geoman.css">
+<style>
+  :root { --bg:#14171c; --panel:#1d2128; --line:#2c323c; --fg:#e6e8eb; --mut:#9aa3ae; --acc:#4aa3ff; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; font:13px/1.4 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; color:var(--fg); background:var(--bg); }
+  #app { display:grid; grid-template-columns: 1fr 340px; height:100%; }
+  #map { height:100%; }
+  aside { background:var(--panel); border-left:1px solid var(--line); overflow:auto; padding:12px 14px; }
+  h1 { font-size:15px; margin:0 0 2px; } h2 { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--mut); margin:16px 0 6px; }
+  .sub { color:var(--mut); font-size:12px; }
+  label { display:block; margin:6px 0 2px; color:var(--mut); font-size:12px; }
+  input, select { width:100%; background:#11141a; color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:5px 7px; font:inherit; }
+  button { background:#2a3140; color:var(--fg); border:1px solid #3a4352; border-radius:6px; padding:6px 10px; font:inherit; cursor:pointer; margin:3px 3px 0 0; }
+  button:hover { border-color:var(--acc); } button.primary { background:var(--acc); border-color:var(--acc); color:#071423; font-weight:600; }
+  button.danger { border-color:#7a2f35; color:#ff9aa2; }
+  table { width:100%; border-collapse:collapse; font-variant-numeric: tabular-nums; }
+  td { padding:2px 0; border-bottom:1px solid var(--line); } td:last-child { text-align:right; }
+  .row { display:flex; gap:6px; } .row > * { flex:1; }
+  .pill { display:inline-block; padding:1px 7px; border-radius:10px; background:#2a3140; font-size:11px; margin-right:4px; }
+  #status { position:absolute; left:50%; transform:translateX(-50%); bottom:14px; z-index:1000; background:#000c; padding:6px 12px; border-radius:6px; display:none; }
+  .legend i { display:inline-block; width:12px; height:12px; border-radius:2px; margin-right:6px; vertical-align:-2px; }
+  pre { white-space:pre-wrap; color:var(--mut); font-size:11px; margin:4px 0; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="map"></div>
+  <aside>
+    <h1>Yard annotator</h1>
+    <div class="sub">Draft layout from imagery. Correct it, then <b>Save</b>. Saved file:
+      <code>data/yard_annotations.geojson</code> (re-runs keep your edits).</div>
+
+    <h2>Draw</h2>
+    <label for="drawKind">New shape is a…</label>
+    <select id="drawKind">
+      <option value="parking_zone">parking_zone (polygon)</option>
+      <option value="slot">slot (polygon)</option>
+      <option value="obstruction">obstruction (polygon)</option>
+      <option value="yard_boundary">yard_boundary (polygon)</option>
+      <option value="lane">lane (line)</option>
+      <option value="entry_gate">entry_gate (point)</option>
+      <option value="exit_gate">exit_gate (point)</option>
+      <option value="obl_bay">obl_bay (point)</option>
+      <option value="inspection_point">inspection_point (point)</option>
+      <option value="stop_1">stop_1 (point)</option>
+      <option value="truck_loading_area">truck_loading_area (polygon)</option>
+    </select>
+    <div class="sub">Use the toolbar on the map (polygon / rectangle / line / marker).
+      Click any feature to select it; edit its shape and properties here.</div>
+
+    <h2>Selected</h2>
+    <div id="sel"><div class="sub">Nothing selected.</div></div>
+
+    <h2>Capacity</h2>
+    <div id="summary"></div>
+
+    <h2>File</h2>
+    <button class="primary" id="saveBtn">Save</button>
+    <button id="reloadBtn">Reload</button>
+    <div class="sub" id="dirty"></div>
+
+    <h2>Legend</h2>
+    <div class="legend" id="legend"></div>
+  </aside>
+</div>
+<div id="status"></div>
+
+<script src="/vendor/leaflet.js"></script>
+<script src="/vendor/leaflet-geoman.min.js"></script>
+<script>
+"use strict";
+L.PM.setOptIn(true);   // only the selected feature becomes editable (keeps 10k slots fast)
+
+const STYLE = {
+  yard_boundary:   { color:"#ff3df0", weight:3, fill:false },
+  parking_zone:    { color:"#ffd23d", weight:2, fillOpacity:0.06 },
+  obstruction:     { color:"#ff4d4d", weight:1, fillOpacity:0.35 },
+  lane:            { color:"#35e0ff", weight:2 },
+  slot:            { weight:1, fillOpacity:0.15 },
+  truck_staging:   { color:"#ffa0ff", weight:2, fillOpacity:0.2 },
+  truck_loading_area: { color:"#ffb340", weight:2, fillOpacity:0.3 },
+};
+const LOW = "#ff00ff";          // low-confidence features (inspection): magenta, dashed / ringed, for review
+const isLow = f => ["low", "very low"].includes(String(f.properties.confidence || "").toLowerCase());
+const SLOT_COL = { SUV:"#ff9a2e", SEDAN:"#2ee87a", HATCHBACK:"#2ea8ff", UNKNOWN:"#b0b0b0" };
+const POINT_COL = { entry_gate:"#22dd55", exit_gate:"#ff3344", obl_bay:"#2f7bff", inspection_point:"#b05cff",
+                    stop_1:"#ff8c1a", gate_candidate:"#ffffff" };
+const KINDS = ["yard_boundary","parking_zone","slot","lane","obstruction","entry_gate","exit_gate","obl_bay",
+               "inspection_point","stop_1","gate_candidate","truck_staging","truck_loading_area"];
+const POLY = new Set(["yard_boundary","parking_zone","slot","obstruction","truck_staging","truck_loading_area"]);
+const POINT = new Set(["entry_gate","exit_gate","obl_bay","inspection_point","stop_1","gate_candidate"]);
+
+const map = L.map("map", { preferCanvas:true, zoomControl:true, maxZoom:21, pmIgnore:false,
+  zoomSnap:0, zoomDelta:0.5, wheelPxPerZoomLevel:120, wheelDebounceTime:10 });   // gentle wheel zoom
+const renderer = L.canvas({ padding:0.3, tolerance:4 });
+const imagery = L.tileLayer("/tiles/{z}/{x}/{y}.jpg",
+  { maxNativeZoom:18, maxZoom:21, attribution:"Imagery © Esri, Maxar, Earthstar Geographics" }).addTo(map);
+const esriLive = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+  { maxNativeZoom:18, maxZoom:21, attribution:"Imagery © Esri" });
+
+let doc = null;                 // FeatureCollection
+let deletedDrafts = new Set();
+let groups = {};                // kind -> L.LayerGroup
+let selected = null;            // layer
+let dirty = false;
+
+function status(msg, ms=2200) { const s=document.getElementById("status"); s.textContent=msg; s.style.display="block";
+  clearTimeout(status.t); status.t=setTimeout(()=>s.style.display="none", ms); }
+function setDirty(v=true) { dirty=v; document.getElementById("dirty").textContent = v ? "Unsaved changes." : "All changes saved."; }
+window.addEventListener("beforeunload", e => { if (dirty) { e.preventDefault(); e.returnValue=""; } });
+
+function styleFor(f) {
+  const k = f.properties.kind;
+  if (k === "slot") {
+    const c = SLOT_COL[f.properties.slot_type] || SLOT_COL.UNKNOWN;
+    return Object.assign({}, STYLE.slot, { color:c, dashArray: f.properties.review ? "2 2" : null });
+  }
+  if (k === "lane") return Object.assign({}, STYLE.lane, { dashArray: f.properties.direction === "one_way" ? "8 5" : (isLow(f) ? "1 4" : null),
+                                                            color: f.properties.source === "draft:connector" ? "#ffffff" : STYLE.lane.color });
+  const st = STYLE[k] || { color:"#fff" };
+  return isLow(f) ? Object.assign({}, st, { color: LOW, dashArray: "6 4" }) : st;
+}
+
+function makeLayer(f) {
+  const k = f.properties.kind;
+  let layer;
+  if (POINT.has(k)) {
+    const [lon, lat] = f.geometry.coordinates;
+    layer = L.circleMarker([lat, lon], { radius:8, color: isLow(f) ? LOW : "#000", weight: isLow(f) ? 4 : 2, fillColor:POINT_COL[k]||"#fff", fillOpacity:1, renderer, pmIgnore:true });
+    layer.bindTooltip(`${k} ${f.properties.gate_id||f.properties.bay_id||""}${f.properties.confidence ? " · confidence " + f.properties.confidence : ""}`);
+  } else {
+    layer = L.geoJSON(f, { style: styleFor, renderer, pmIgnore:true }).getLayers()[0];
+    layer.options.pmIgnore = true;
+  }
+  layer.feature = f;
+  layer.on("click", ev => { L.DomEvent.stopPropagation(ev); select(layer); });
+  return layer;
+}
+
+function buildLayers() {
+  Object.values(groups).forEach(g => map.removeLayer(g));
+  groups = {};
+  KINDS.forEach(k => groups[k] = L.layerGroup());
+  doc.features.forEach(f => { const k=f.properties.kind; (groups[k] || (groups[k]=L.layerGroup())).addLayer(makeLayer(f)); });
+  ["yard_boundary","parking_zone","slot","lane","obstruction","entry_gate","exit_gate","obl_bay","inspection_point","stop_1","gate_candidate"]
+    .forEach(k => groups[k].addTo(map));
+}
+
+// ---------- reference layers (read-only)
+const ref = {};
+async function refLayer(name, opts) {
+  const r = await fetch(`/api/layer/${name}`); const fc = await r.json();
+  if (fc.missing) return null;
+  return L.geoJSON(fc, Object.assign({ renderer, pmIgnore:true, interactive:false }, opts));
+}
+
+let layersCtl;
+async function init() {
+  const cfg = await (await fetch("/api/config")).json();
+  map.setView(cfg.seed, 17);
+  await load();
+  const det = await refLayer("detections", { pointToLayer:(f,ll)=>L.circleMarker(ll,{radius: f.properties.cls==="truck"?6:2,
+      color: f.properties.cls==="truck" ? "#00d0ff" : "#ff4040", weight:1, fillOpacity:0.8, renderer}) });
+  const dz = await refLayer("draft_zones", { style: f => ({ color: f.properties.role==="primary" ? "#9f9" : f.properties.role==="other_site" ? "#fc0" : "#888",
+      weight:1, dashArray:"4 3", fill:false }) });
+  const db = await refLayer("draft_yard_boundary", { style: { color:"#f0f", weight:1, dashArray:"6 4", fill:false } });
+  const overlays = {};
+  if (det) overlays["Detections (cars red, trucks cyan)"] = det;
+  if (dz) overlays["Draft clusters (all, incl. other sites)"] = dz;
+  if (db) overlays["Draft boundary (original)"] = db;
+  for (const n of ["buildings","highways","parking","industrial","barriers","gates"]) {
+    const l = await refLayer("osm_"+n, { style:{ color:"#fff", weight:1, opacity:.7, fill:false } });
+    if (l) overlays["OSM "+n] = l;
+  }
+  KINDS.forEach(k => overlays[`▸ ${k}`] = groups[k]);
+  layersCtl = L.control.layers({ "Esri imagery (cached z18)": imagery, "Esri imagery (live)": esriLive }, overlays,
+    { collapsed:true, position:"topright" }).addTo(map);
+
+  map.pm.addControls({ position:"topleft", drawCircle:false, drawCircleMarker:false, drawText:false,
+                       editMode:false, dragMode:false, cutPolygon:false, removalMode:false, rotateMode:false });
+  map.on("pm:create", onCreate);
+  map.on("click", () => select(null));
+  legend();
+}
+
+async function load() {
+  const r = await fetch("/api/annotations");
+  if (!r.ok) { status("No annotations yet: run python -m site_survey.discover", 6000); return; }
+  doc = await r.json();
+  deletedDrafts = new Set((doc.properties||{}).deleted_drafts || []);
+  buildLayers(); summary(); setDirty(false); select(null);
+}
+
+function markEdited(f) { f.properties.edited = true; if (!String(f.properties.source||"").startsWith("user")) f.properties.source = "user"; setDirty(); }
+
+function onCreate(e) {
+  const kind = document.getElementById("drawKind").value;
+  const gj = e.layer.toGeoJSON();
+  map.removeLayer(e.layer);
+  const gt = gj.geometry.type;
+  const ok = (POLY.has(kind) && gt === "Polygon") || (kind === "lane" && gt === "LineString") || (POINT.has(kind) && gt === "Point");
+  if (!ok) { status(`A ${kind} must be drawn as a ${POLY.has(kind)?"polygon":kind==="lane"?"line":"marker"}`, 4000); return; }
+  const props = { kind, edited:true, source:"user", fid:`${kind}:user:${Date.now()}` };
+  if (kind === "parking_zone") Object.assign(props, { zone_id:`ZU${Date.now()%100000}`, zone_name:"", slot_type:"MIXED" });
+  if (kind === "slot") Object.assign(props, { slot_id:`S${Date.now()%1000000}`, slot_type:"SEDAN", review:false });
+  if (kind === "lane") Object.assign(props, { direction:"two_way", speed_kmh:15 });
+  if (kind === "obstruction") Object.assign(props, { obstruction_type:"building" });
+  const f = { type:"Feature", geometry: gj.geometry, properties: props };
+  doc.features.push(f);
+  const layer = makeLayer(f); groups[kind].addLayer(layer);
+  setDirty(); summary(); select(layer);
+}
+
+// ---------- selection + property editor
+function select(layer) {
+  if (selected && selected.pm) { try { selected.pm.disable(); } catch(_){} }
+  if (selected && selected.setStyle && !POINT.has(selected.feature.properties.kind)) selected.setStyle(styleFor(selected.feature));
+  selected = layer;
+  const box = document.getElementById("sel");
+  if (!layer) { box.innerHTML = '<div class="sub">Nothing selected.</div>'; return; }
+  const f = layer.feature, p = f.properties, k = p.kind;
+  if (layer.setStyle && !POINT.has(k)) layer.setStyle({ color:"#ffffff", weight:3 });
+  const fields = {
+    parking_zone: [["zone_name","text"],["slot_type","select:SUV,SEDAN,HATCHBACK,MIXED"]],
+    slot: [["slot_id","text"],["slot_type","select:SUV,SEDAN,HATCHBACK,UNKNOWN"],["review","select:true,false"]],
+    lane: [["direction","select:two_way,one_way"],["speed_kmh","number"]],
+    obstruction: [["obstruction_type","select:building,pillar,pole,drain,blocked_area,vegetation,building/roof (imagery)"]],
+    gate_candidate: [["kind","select:gate_candidate,entry_gate,exit_gate,obl_bay"]],
+  }[k] || [["name","text"]];
+  let html = `<div><span class="pill">${k}</span><span class="sub">${p.source||""}${p.edited?" · edited":""}</span></div>`;
+  for (const [name, type] of fields) {
+    const v = p[name] ?? "";
+    if (type.startsWith("select:")) {
+      html += `<label>${name}</label><select data-f="${name}">` + type.slice(7).split(",").map(o =>
+        `<option ${String(v)===o?"selected":""}>${o}</option>`).join("") + `</select>`;
+    } else html += `<label>${name}</label><input data-f="${name}" type="${type}" value="${v}">`;
+  }
+  const ro = Object.entries(p).filter(([n]) => !fields.some(x=>x[0]===n) && !["kind","source","edited","fid"].includes(n));
+  if (ro.length) html += `<pre>${ro.map(([n,v]) => `${n}: ${typeof v==="object"?JSON.stringify(v):v}`).join("\n")}</pre>`;
+  html += `<div><button id="geomBtn">Edit shape</button><button class="danger" id="delBtn">Delete</button></div>`;
+  if (k === "parking_zone") html += `<div><button id="regenBtn">Regenerate slots in zone</button>
+      <button id="typeAllBtn">Apply slot_type to its slots</button><button class="danger" id="clearBtn">Delete its slots</button></div>
+      <div class="sub">Regeneration uses this polygon, the detected rows and the zone's slot_type (MIXED = infer from pitch).</div>`;
+  box.innerHTML = html;
+  box.querySelectorAll("[data-f]").forEach(el => el.addEventListener("change", () => {
+    let v = el.value; if (el.type === "number") v = parseFloat(v); if (v === "true") v = true; if (v === "false") v = false;
+    const name = el.dataset.f;
+    if (name === "kind" && v !== k) { changeKind(layer, v); return; }
+    p[name] = v; markEdited(f);
+    if (layer.setStyle && !POINT.has(k)) layer.setStyle(styleFor(f));
+    summary();
+  }));
+  document.getElementById("delBtn").onclick = () => removeFeature(layer);
+  document.getElementById("geomBtn").onclick = () => editShape(layer);
+  if (k === "parking_zone") {
+    document.getElementById("regenBtn").onclick = () => regen(layer);
+    document.getElementById("typeAllBtn").onclick = () => applyType(layer);
+    document.getElementById("clearBtn").onclick = () => { slotsInZone(f).forEach(l => removeFeature(l, true)); summary(); status("Slots deleted"); };
+  }
+}
+
+function changeKind(layer, kind) {
+  const f = layer.feature; groups[f.properties.kind].removeLayer(layer);
+  f.properties.kind = kind; markEdited(f);
+  const nl = makeLayer(f); groups[kind].addLayer(nl); summary(); select(nl);
+}
+
+function editShape(layer) {
+  if (POINT.has(layer.feature.properties.kind)) {
+    status("Click the map to move this point", 3000);
+    map.once("click", ev => { layer.setLatLng(ev.latlng); layer.feature.geometry.coordinates = [ev.latlng.lng, ev.latlng.lat];
+      markEdited(layer.feature); L.DomEvent.stopPropagation(ev); setTimeout(()=>select(layer), 0); });
+    return;
+  }
+  layer.options.pmIgnore = false; L.PM.reInitLayer(layer);
+  layer.pm.enable({ allowSelfIntersection:false });
+  const upd = () => { layer.feature.geometry = layer.toGeoJSON().geometry; markEdited(layer.feature); };
+  layer.on("pm:edit", upd); layer.on("pm:update", upd);
+  status("Drag vertices; click elsewhere when done");
+}
+
+function removeFeature(layer, quiet=false) {
+  const f = layer.feature;
+  if (!String(f.properties.source||"").startsWith("user") && f.properties.fid) deletedDrafts.add(f.properties.fid);
+  doc.features.splice(doc.features.indexOf(f), 1);
+  groups[f.properties.kind].removeLayer(layer);
+  setDirty(); if (!quiet) { summary(); select(null); }
+}
+
+// point-in-polygon (ray casting) on lon/lat
+function pip(pt, ring) { let c=false; for (let i=0,j=ring.length-1;i<ring.length;j=i++) { const [xi,yi]=ring[i],[xj,yj]=ring[j];
+  if (((yi>pt[1])!==(yj>pt[1])) && (pt[0] < (xj-xi)*(pt[1]-yi)/(yj-yi)+xi)) c=!c; } return c; }
+function centroid(f) { const r=f.geometry.coordinates[0]; let x=0,y=0; for (const [a,b] of r) { x+=a; y+=b; } return [x/r.length, y/r.length]; }
+function slotsInZone(zf) {
+  const ring = zf.geometry.coordinates[0], zid = zf.properties.zone_id;
+  return groups.slot.getLayers().filter(l => l.feature.properties.zone_id === zid || pip(centroid(l.feature), ring));
+}
+
+async function regen(layer) {
+  const zf = layer.feature;
+  status("Regenerating…", 10000);
+  const r = await fetch("/api/regen_slots", { method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({ zone: zf, obstructions: doc.features.filter(f => f.properties.kind === "obstruction") }) });
+  if (!r.ok) { status("Regeneration failed: "+r.status, 5000); return; }
+  const out = await r.json();
+  slotsInZone(zf).forEach(l => removeFeature(l, true));
+  groups.lane.getLayers().filter(l => (l.feature.properties.lane_id||"").startsWith(zf.properties.zone_id+"-A")).forEach(l => removeFeature(l, true));
+  for (const f of out.slots.concat(out.aisles)) { doc.features.push(f); groups[f.properties.kind].addLayer(makeLayer(f)); }
+  Object.assign(zf.properties, { rows: out.info.rows, slots: out.info.slots, pitch_m: out.info.pitch_m, row_bearing_deg: out.info.row_bearing_deg });
+  markEdited(zf); summary(); select(layer);
+  status(`${out.slots.length} slots, ${out.info.rows} rows, pitch ${out.info.pitch_m} m`, 4000);
+}
+
+function applyType(layer) {
+  const t = layer.feature.properties.slot_type;
+  if (!["SUV","SEDAN","HATCHBACK"].includes(t)) { status("Set the zone's slot_type to SUV/SEDAN/HATCHBACK first", 4000); return; }
+  const ls = slotsInZone(layer.feature);
+  ls.forEach(l => { Object.assign(l.feature.properties, { slot_type:t, review:false }); markEdited(l.feature); l.setStyle(styleFor(l.feature)); });
+  markEdited(layer.feature); summary(); status(`${ls.length} slots set to ${t}`);
+}
+
+function summary() {
+  if (!doc) return;
+  const kinds = {}, types = {}; let review = 0;
+  for (const f of doc.features) { const p=f.properties; kinds[p.kind]=(kinds[p.kind]||0)+1;
+    if (p.kind === "slot") { types[p.slot_type||"UNKNOWN"]=(types[p.slot_type||"UNKNOWN"]||0)+1; if (p.review) review++; } }
+  const rows = Object.entries(types).map(([t,n]) => `<tr><td><i style="background:${SLOT_COL[t]||"#999"};display:inline-block;width:10px;height:10px;margin-right:6px"></i>${t}</td><td>${n.toLocaleString()}</td></tr>`).join("");
+  document.getElementById("summary").innerHTML = `<table>${rows}<tr><td><b>Total slots</b></td><td><b>${(kinds.slot||0).toLocaleString()}</b></td></tr>
+    <tr><td>Slots flagged for type review</td><td>${review.toLocaleString()}</td></tr>
+    <tr><td>Zones / lanes / obstructions</td><td>${kinds.parking_zone||0} / ${kinds.lane||0} / ${kinds.obstruction||0}</td></tr>
+    <tr><td>Gates (entry/exit/cand.) · OBL bays</td><td>${kinds.entry_gate||0}/${kinds.exit_gate||0}/${kinds.gate_candidate||0} · ${kinds.obl_bay||0}</td></tr></table>`;
+}
+
+function legend() {
+  const items = [["yard_boundary","#ff3df0"],["parking_zone","#ffd23d"],["slot SUV","#ff9a2e"],["slot SEDAN","#2ee87a"],["slot HATCHBACK","#2ea8ff"],
+    ["lane / aisle","#35e0ff"],["obstruction","#ff4d4d"],["entry_gate","#22dd55"],["exit_gate","#ff3344"],["obl_bay","#2f7bff"],
+    ["gate_candidate","#ffffff"],["inspection_point","#b05cff"],["stop_1","#ff8c1a"],["truck_staging","#ffa0ff"],["truck_loading_area","#ffb340"],["LOW confidence (review)","#ff00ff"]];
+  document.getElementById("legend").innerHTML = items.map(([n,c]) => `<div><i style="background:${c}"></i>${n}</div>`).join("") +
+    '<div class="sub">Dashed slot = type needs review. Magenta dashed / ringed = low-confidence finding (docs/IMAGERY_INSPECTION.md); dotted lane = direction unknown.</div>';
+}
+
+document.getElementById("saveBtn").onclick = async () => {
+  doc.properties = Object.assign(doc.properties||{}, { deleted_drafts:[...deletedDrafts] });
+  const r = await fetch("/api/annotations", { method:"PUT", headers:{"Content-Type":"application/json"}, body: JSON.stringify(doc) });
+  if (r.ok) { setDirty(false); status("Saved"); } else status("Save failed: "+(await r.text()), 6000);
+};
+document.getElementById("reloadBtn").onclick = () => { if (!dirty || confirm("Discard unsaved changes?")) load(); };
+init();
+</script>
+</body>
+</html>
