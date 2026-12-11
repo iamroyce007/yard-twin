@@ -1,0 +1,56 @@
+{
+ "Duster": {
+  "page": "https://www.renault.co.in/cars/renault-duster/configurator.html",
+  "base": "https://3dv.renault.com/ImagesFromBookmarkSet?configuration=X1324%2FSUV%2FEA1%2FDD%2FTR4X2%2FNOACC%2FSBARTO%2FCA01%2FTN%2FHAYMAN%2FSSLAC%2FNORFG%2FSSELA%2FRET01%2FSPROJA%2FRTOL17%2FDRAP01%2FHARM01%2FSGAV01%2F{PAINT}%2FLEDHL%2FSSFRPA%2FPALMW%2FDK3C0%2FFMSW0%2FRETRJN%2FTRGAS%2FREPKT%2FNHTS0%2FAPL03%2FVOLRHP%2FPRAD01%2FBVM6%2FNOASO%2FRDIF06%2FENPG01%2FCSRBA1%2FCI20B%2FSVWOM%2FSSAPEX%2FM2025%2FNOGIL%2FH4D%2FNOLK0%2FFEUAR1%2FNOPSF%2FNCALL%2FMET04%2FNOBSD%2FECOMOD%2FITPK0%2FSREACT%2FNOAEB%2FNOCAM&profile=1280x960_43_jpg&bookmarkSet=CONFIG_MULTISTATIC&decorDeltaAltitude=0.00&databaseId=c86adb4f-37cb-45cd-b7e1-917742c3d865",
+  "paints": {
+   "OQX1": "pearl white",
+   "OVC61": "stealth black",
+   "TEK23": "moonlight silver",
+   "TEB53": "river blue",
+   "TEDQT": "mountain jade green",
+   "TENBW": "sunset red"
+  }
+ },
+ "Kiger": {
+  "page": "https://www.renault.co.in/cars/renault-kiger/configurator.html",
+  "base": "https://3dv.renault.com/ImagesFromBookmarkSet?configuration=HBC%2FE3%2FDA%2FAFURGE%2FSSRV%2FCA03%2FSSLAC%2FVT%2FELA%2FRET04%2FRTOL16%2FDRAP13%2F{PAINT}%2FSABG3%2FESPHSA%2FSOP03C%2FTRGAS%2FLVAVIP%2FLVAREL%2FNHTS0%2FCMAR3P%2FRA46D%2FBVM5%2FRDIF30%2FENPG04%2FVSTL1%2FI62E%2FM2024%2FB4D%2FKITPOU%2FKITPGR%2FMET00%2FNOECM%2FITPK0&profile=1280x960_43_jpg&bookmarkSet=CONFIG_MULTISTATIC&decorDeltaAltitude=0.00&databaseId=080b0e70-098b-4e05-a349-aed6f1e5fbf2",
+  "paints": {
+   "TERCA": "caspian blue",
+   "TEKAD": "shadow grey",
+   "TEK23": "moonlight silver",
+   "TED37": "oasis yellow",
+   "OVC61": "stealth black",
+   "OD34": "ice cool white",
+   "BIYZM": "oasis yellow with mystery black roof",
+   "BIYZK": "shadow grey mystery black roof",
+   "BIXYV": "radiant red with mystery black roof",
+   "BIXNY": "ice cool white with mystery black roof"
+  }
+ },
+ "Triber": {
+  "page": "https://www.renault.co.in/cars/renault-triber/configurator.html",
+  "base": "https://3dv.renault.com/ImagesFromBookmarkSet?configuration=RBC%2FE4%2FAFURGE%2FRVVLIM%2FABS%2FCA02%2FELA%2FRET05%2F2RVLG%2FPROJAB%2FRTOL15%2FNFG$KIT59%2FDRAP11%2FSGAV06%2F{PAINT}%2FSABG3%2FSOP03C%2FSPRGAZ%2FREPNTC%2FLVAVIP%2FAPL03%2FCMAR3P%2FRA46D%2FBVM5%2FPRIAC4%2FRDIF28%2FENPG04%2FM2024%2FDRL02%2FMET04%2FITPK4%2FRRCAM&profile=1280x960_43_jpg&bookmarkSet=CONFIG_MULTISTATIC&decorDeltaAltitude=0.00&databaseId=70330d9d-4879-4f35-a4a0-4918bf98f6a8",
+  "paints": {
+   "TERRD": "zanskar blue",
+   "TEKAD": "shadow grey",
+   "TEK23": "moonlight silver",
+   "TECNZ": "amber terracotta",
+   "OVC61": "stealth black",
+   "OD34": "ice cool white",
+   "BIYZL": "amber terracotta with mystery black roof",
+   "BIYZK": "shadow grey with mystery black roof",
+   "BIXNY": "ice cool white with mystery black roof"
+  }
+ },
+ "Kwid": {
+  "page": "https://www.renault.co.in/cars/renault-kwid/configurator.html",
+  "base": "https://3dv.renault.com/ImagesFromBookmarkSet?configuration=BBA%2FE2%2FDD%2FABS%2FCA%2FSSLAC%2FCPE%2FRET04%2FRTOL14%2FAIRBA2%2FDRAP10%2F{PAINT}%2FENJO10%2FSABLAT%2FLVAVEL%2FLVARMA%2FCMAR2P%2FRA42D%2FBVM5%2FPRIACC%2FENPG02%2FTLRP41%2FSAN613%2FSAN913%2FSCDVOL%2FITPK0&profile=1280x960_43_jpg&bookmarkSet=CONFIG_MULTISTATIC&decorDeltaAltitude=0.00&databaseId=fa0c650f-f80a-495c-81e3-95c0a4390b66",
+  "paints": {
+   "OD34": "Ice Cool White",
+   "TERRD": "Zanskar Blue",
+   "TEK23": "Moonlight Silver",
+   "TED18": "Outback Bronze",
+   "TEB76": "Fiery Red"
+  }
+ }
+}

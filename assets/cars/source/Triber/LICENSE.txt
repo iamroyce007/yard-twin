@@ -1,0 +1,3 @@
+3D mesh generated locally on 2026-12-11 with TripoSR (MIT licence, https://github.com/VAST-AI-Research/TripoSR)
+from a Renault India configurator render (Triber_34.png); see data/3d/cars/reference/Triber/SOURCE.txt.
+The input imagery is (c) Renault: internal reference for this yard twin only, do not redistribute the mesh.
