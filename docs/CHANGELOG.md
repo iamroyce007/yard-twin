@@ -1,5 +1,14 @@
 # Changelog
 
+
+## Car models: hull models from renault_cars.zip, tinted per car
+
+- The yard and 3D-model view now draw the third-party silhouette-hull models (renault_cars.zip, user-supplied):
+  one model per car line with separate paint / roof / trim parts, so every car takes its catalogue paint and roof colour.
+- On our scorer and our Renault renders their outline overlap is 91.2-96.2 % (side), 92.9-94.7 % (front 3/4),
+  94.0-96.0 % (rear 3/4); per-car numbers in data/3d/cars/external/renault_cars_zip/our_scores.json (not committed).
+- The photo-textured cars stay available with `?photo=1`.
+
 ## 2026-12-11 (latest): photo-fitted cars replace the traced shapes in the yard viewer
 
 - The attempt-10 cars (`tools/car_assets/shape_fit.py` + `bake.py`) are now the car models in `/3d`. Each is fitted to the Renault India configurator renders.

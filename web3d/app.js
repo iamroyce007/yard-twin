@@ -490,7 +490,9 @@ async function loadScene() {
   camera.position.copy(V(cx - 250, cy - 420, 380)); controls.target.copy(V(cx, cy, 0)); controls.update();
   buildKit();
   await loadGlbKits();
-  await loadPhotoKits();
+  // the hull models (data/3d/cars/manifest.json) draw every car, tinted per car from its catalogue paint;
+  // ?photo=1 switches back to the photo-textured cars (one model per paint)
+  if (new URLSearchParams(location.search).has("photo")) await loadPhotoKits();
   fleet = new Fleet(G.cars); trucks = new Trucks(G.cars);
 }
 function shapeFrom(outer, holes) {

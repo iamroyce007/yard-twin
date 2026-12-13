@@ -1,0 +1,26 @@
+{
+  "Kwid": {
+    "file": "cars/Kwid.glb",
+    "file_lod": "cars/Kwid_lod.glb",
+    "source_file": "silhouette hull fitted to renault.co.in configurator renders (third-party pipeline, renault_cars.zip); paint / roof / trim tinted per car from the catalogue colour",
+    "license": "original work for this project"
+  },
+  "Kiger": {
+    "file": "cars/Kiger.glb",
+    "file_lod": "cars/Kiger_lod.glb",
+    "source_file": "silhouette hull fitted to renault.co.in configurator renders (third-party pipeline, renault_cars.zip); paint / roof / trim tinted per car from the catalogue colour",
+    "license": "original work for this project"
+  },
+  "Triber": {
+    "file": "cars/Triber.glb",
+    "file_lod": "cars/Triber_lod.glb",
+    "source_file": "silhouette hull fitted to renault.co.in configurator renders (third-party pipeline, renault_cars.zip); paint / roof / trim tinted per car from the catalogue colour",
+    "license": "original work for this project"
+  },
+  "Duster": {
+    "file": "cars/Duster.glb",
+    "file_lod": "cars/Duster_lod.glb",
+    "source_file": "silhouette hull fitted to renault.co.in configurator renders (third-party pipeline, renault_cars.zip); paint / roof / trim tinted per car from the catalogue colour",
+    "license": "original work for this project"
+  }
+}
