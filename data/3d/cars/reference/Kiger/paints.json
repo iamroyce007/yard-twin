@@ -7,9 +7,7 @@
   "side_px": [
    1007,
    366
-  ],
-  "hex_cal": "#2f7fc6",
-  "exposure_gain": 2.679
+  ]
  },
  "TEKAD": {
   "name": "shadow grey",
@@ -19,9 +17,7 @@
   "side_px": [
    1007,
    366
-  ],
-  "hex_cal": "#616161",
-  "exposure_gain": 2.679
+  ]
  },
  "TEK23": {
   "name": "moonlight silver",
@@ -31,9 +27,7 @@
   "side_px": [
    1007,
    366
-  ],
-  "hex_cal": "#b6b6b6",
-  "exposure_gain": 2.679
+  ]
  },
  "TED37": {
   "name": "oasis yellow",
@@ -43,9 +37,7 @@
   "side_px": [
    1007,
    366
-  ],
-  "hex_cal": "#e7c03b",
-  "exposure_gain": 2.679
+  ]
  },
  "OVC61": {
   "name": "stealth black",
@@ -55,9 +47,7 @@
   "side_px": [
    1007,
    366
-  ],
-  "hex_cal": "#2e312f",
-  "exposure_gain": 2.679
+  ]
  },
  "OD34": {
   "name": "ice cool white",
@@ -67,9 +57,7 @@
   "side_px": [
    1007,
    366
-  ],
-  "hex_cal": "#fefefe",
-  "exposure_gain": 2.679
+  ]
  },
  "BIYZM": {
   "name": "oasis yellow with mystery black roof",
@@ -79,9 +67,7 @@
   "side_px": [
    1007,
    366
-  ],
-  "hex_cal": "#cba63b",
-  "exposure_gain": 2.679
+  ]
  },
  "BIYZK": {
   "name": "shadow grey mystery black roof",
@@ -91,9 +77,7 @@
   "side_px": [
    1007,
    366
-  ],
-  "hex_cal": "#5e5e5e",
-  "exposure_gain": 2.679
+  ]
  },
  "BIXYV": {
   "name": "radiant red with mystery black roof",
@@ -103,9 +87,7 @@
   "side_px": [
    1007,
    366
-  ],
-  "hex_cal": "#b72f32",
-  "exposure_gain": 2.679
+  ]
  },
  "BIXNY": {
   "name": "ice cool white with mystery black roof",
@@ -115,9 +97,7 @@
   "side_px": [
    1007,
    366
-  ],
-  "hex_cal": "#bdbdbd",
-  "exposure_gain": 2.679
+  ]
  },
  "_side_view": "view_3.jpg"
 }

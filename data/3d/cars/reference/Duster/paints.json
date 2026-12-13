@@ -7,9 +7,7 @@
   "side_px": [
    1092,
    375
-  ],
-  "hex_cal": "#fefefa",
-  "exposure_gain": 1.822
+  ]
  },
  "OVC61": {
   "name": "stealth black",
@@ -19,9 +17,7 @@
   "side_px": [
    1092,
    376
-  ],
-  "hex_cal": "#050505",
-  "exposure_gain": 1.822
+  ]
  },
  "TEK23": {
   "name": "moonlight silver",
@@ -31,9 +27,7 @@
   "side_px": [
    1092,
    375
-  ],
-  "hex_cal": "#b6b6b5",
-  "exposure_gain": 1.822
+  ]
  },
  "TEB53": {
   "name": "river blue",
@@ -43,9 +37,7 @@
   "side_px": [
    1092,
    376
-  ],
-  "hex_cal": "#1e3459",
-  "exposure_gain": 1.822
+  ]
  },
  "TEDQT": {
   "name": "mountain jade green",
@@ -55,9 +47,7 @@
   "side_px": [
    1092,
    374
-  ],
-  "hex_cal": "#2b421c",
-  "exposure_gain": 1.822
+  ]
  },
  "TENBW": {
   "name": "sunset red",
@@ -67,9 +57,51 @@
   "side_px": [
    1092,
    377
-  ],
-  "hex_cal": "#a80a0e",
-  "exposure_gain": 1.822
+  ]
  },
- "_side_view": "view_3.jpg"
+ "_side_view": "view_3.jpg",
+ "BIXCC": {
+  "name": "pearl white with mystery black roof",
+  "hex": "#cdcbbf",
+  "side_hex": "#c4c1b8",
+  "roof_hex": "#292929",
+  "side_px": [
+   1092,
+   391
+  ],
+  "source": "swatch BIXCC from the configurator page (2026-12-13)"
+ },
+ "BIXEF": {
+  "name": "sunset red with mystery black roof",
+  "hex": "#7e1d1f",
+  "side_hex": "#b32f34",
+  "roof_hex": "#292929",
+  "side_px": [
+   1092,
+   391
+  ],
+  "source": "swatch BIXEF from the configurator page (2026-12-13)"
+ },
+ "BIYZZ": {
+  "name": "mountain jade green with mystery black roof",
+  "hex": "#2d3726",
+  "side_hex": "#424f32",
+  "roof_hex": "#292929",
+  "side_px": [
+   1092,
+   391
+  ],
+  "source": "swatch BIYZZ from the configurator page (2026-12-13)"
+ },
+ "BIYWR": {
+  "name": "river blue with mystery black roof",
+  "hex": "#242d3f",
+  "side_hex": "#344363",
+  "roof_hex": "#292929",
+  "side_px": [
+   1092,
+   391
+  ],
+  "source": "swatch BIYWR from the configurator page (2026-12-13)"
+ }
 }

@@ -32,7 +32,7 @@ REF = ROOT / "data" / "3d" / "cars" / "reference"
 
 def orient(v: np.ndarray, model: str) -> tuple[np.ndarray, dict]:
     """z-up TripoSR -> y-up, length on z, front at -z (matched to the traced profile), sized to the spec."""
-    v = v @ np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]], float).T          # rot -90 about x
+    v = np.c_[v[:, 0], v[:, 2], -v[:, 1]]                                  # z-up -> y-up (y_new = z, z_new = -y)
     if np.ptp(v[:, 0]) > np.ptp(v[:, 2]):
         v = v[:, [2, 1, 0]] * [1, 1, -1]
     v = v - [(v[:, 0].max() + v[:, 0].min()) / 2, v[:, 1].min(), (v[:, 2].max() + v[:, 2].min()) / 2]
@@ -46,6 +46,16 @@ def orient(v: np.ndarray, model: str) -> tuple[np.ndarray, dict]:
     raw = np.ptp(v, axis=0)
     v = v * [c.width_mm / 1000 / raw[0], c.height_mm / 1000 / raw[1], c.length_mm / 1000 / raw[2]]
     return v, dict(profile_err=round(float(min(e0, e1)), 3), raw_W_over_L=round(float(raw[0] / raw[2]), 3))
+
+
+def export(out: Path, m: str, verts, indices, uvs, colors) -> dict:
+    v, info = orient(verts, m)
+    tex = Image.fromarray((np.clip(colors, 0, 1) * 255).astype(np.uint8)).transpose(Image.FLIP_TOP_BOTTOM)
+    tm = trimesh.Trimesh(v, indices, visual=trimesh.visual.TextureVisuals(uv=uvs, image=tex), process=False)
+    tm.fix_normals()
+    tm.export(out / f"{m}.glb")
+    info["faces"] = len(tm.faces)
+    return info
 
 
 def main():
@@ -69,13 +79,9 @@ def main():
         mesh = model.extract_mesh(codes, False, resolution=a.res)[0]
         b = bake_texture(mesh, model, codes[0], a.tex)
         verts = mesh.vertices[b["vmapping"]]
-        v, info = orient(verts, m)
-        tex = Image.fromarray((b["colors"] * 255).astype(np.uint8)).transpose(Image.FLIP_TOP_BOTTOM)
-        vis = trimesh.visual.TextureVisuals(uv=b["uvs"], image=tex)
-        tm = trimesh.Trimesh(v, b["indices"], visual=vis, process=False)
-        tm.fix_normals()
-        tm.export(out / f"{m}.glb")
-        info.update(faces=len(tm.faces), seconds=round(time.time() - t0), res=a.res, tex=a.tex, view=a.view)
+        np.savez_compressed(out / f"{m}_raw.npz", verts=verts, indices=b["indices"], uvs=b["uvs"], colors=b["colors"])
+        info = export(out, m, verts, b["indices"], b["uvs"], b["colors"])
+        info.update(seconds=round(time.time() - t0), res=a.res, tex=a.tex, view=a.view)
         notes[m] = info
         print(m, info, flush=True)
     (out / "notes.json").write_text(json.dumps(notes, indent=1))

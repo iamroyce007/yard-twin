@@ -1,5 +1,57 @@
 # Changelog
 
+## 2026-12-11 (latest): photo-fitted cars replace the traced shapes in the yard viewer
+
+- The attempt-10 cars (`tools/car_assets/shape_fit.py` + `bake.py`) are now the car models in `/3d`. Each is fitted to the Renault India configurator renders.
+  - Outline overlap with the renders is side 96.5–97.1 %, front 3/4 92.7–95.5 % and rear 3/4 94.2–95.2 %. Outline × colour match is 85.4–86.6 %.
+  - The error estimate is ±0.2–0.3 %. It is the gap between two independent renderers.
+- `tools/car_assets/package_photo_cars.py --iter 10` writes `data/3d/cars/photo/`. For each model and paint it writes:
+  - a full model (2048 px texture), used for the selected car and the 3D-model view;
+  - a fleet model: the same fitted shape re-lofted to about 1,770 triangles and re-baked at 512 px.
+  - It also writes `manifest.json`, which maps catalogue colour names to paint files.
+- Every car is drawn in its own paint's photo texture: 29 of the 39 catalogue colours.
+  - Ten colours have no fitted model: Duster dual-tones ×4, Kwid dual-tones ×4, Kiger Moonlight Silver and Kiger Radiant Red (single tone).
+  - Cars in those colours keep the traced shape in the exact catalogue paint, rather than a fitted car in the wrong colour. The 3D-model view lists them.
+- Viewer (`web3d/app.js`):
+  - The fleet has one instanced set per model + paint. These sets are created when first needed and grow as needed.
+  - A car that changes colour moves to the matching set and keeps its motion.
+  - The photo cars are drawn unlit and without tone mapping. The renders already carry Renault's studio light, so scene lighting would light them twice.
+  - FSD view now restores each set's own material. Before, the vertex-coloured model files were reset to plain paint.
+
+## 2026-12-11 (later): VIN pick rules, defect fallback, 7-car carrier and loading simulation
+
+- **Pick rule** (`engines/loading.py`). A car for a truck must match the exact model, variant and colour from its VIN record. It must also be parked, not promised to another truck, and not reported defective.
+  - Among those cars, the oldest by production time wins. `production_ts` now comes from the VIN record into `YardState.v_prod`; yard entry time is used if it is unknown.
+  - Cars built within `fifo_window_h` (24 h, `config.yaml`) of the oldest count as equally old. Among them, the car with the shortest drive to the truck's bay wins.
+  - Every choice reports its candidates, its hours newer than the oldest, and its drive to the bay.
+- **Automatic substitution** in `POST /loading/plan` and `/loading/dispatch` (`manual_loading.auto_substitute`). An entered VIN that is defective, not parked, promised elsewhere or entered twice is replaced (↻) by the best free car of the same spec. Each replacement records the VIN it replaces and why.
+- **Defects.**
+  - `POST /loading/defect {vin, defect}` holds the car, so it is never picked again. If the car was promised to a truck, the replacement is promised to that truck. A dispatched truck that has not started picking gets the replacement in its VIN list.
+  - `POST /loading/defect/clear` releases a held car. `GET /loading/defects` lists held cars. A `DEFECT` event is logged.
+  - The loading page has a Defect button on every row, and the page re-plans after a report.
+- **Car identification.** Each car now carries its slot id, slot lon/lat, days since production and its deck position.
+- **7-car carrier deck plan** (`engines/carrier.py`).
+  - Positions: head-rack over the cab (1), upper deck (2–4), lower deck (5–7).
+  - The upper deck loads first. The tallest cars ride on the lower deck, using catalogue heights from `data/models.csv`; otherwise cars keep the typed order.
+  - Dispatch sends the cars in this loading order.
+- **3D loading simulation** (`/3d/app/carrier.html`, opened from "▶ Simulate loading" on each planned truck).
+  - A long carrier: cab-over tractor, head-rack, two-deck trailer and ramps. The geometry is illustrative, not a measured vehicle.
+  - Car proxies use the catalogue size and colour. They drive in on the planner's ETAs, queue, climb the ramp to their deck position and are secured, taking `load_per_car_s` each.
+  - A mini-map shows the pick drives from slot to bay. Defects can be reported mid-simulation and the truck is re-planned.
+- Tests: `tests/test_vin_loading_rules.py` (oldest vs nearest, FIFO window, exact variant, defect fallback, no spare, deck plan) and `tests/test_defect_api.py`.
+
+## 2026-12-11: manual truck loading by VIN
+
+- **New page `/loading`** (linked from the operations map and the 3D viewer). It has 7 trucks × 7 cars (`manual_loading` in `config.yaml`), and the user types each VIN. Each VIN shows its model, variant, colour swatch, body type, slot and days in the yard. Problems are flagged on entry: the VIN is unknown, not parked, already promised to a truck, or entered twice. "N older same-spec" marks a FIFO skip, meaning older cars of the same model, variant and colour are still parked.
+- **Plan** (`POST /loading/plan`, `engines/manual.py`):
+  - The typed order is the loading order.
+  - Trucks are handled in the order listed. Each goes to the bay (B1–B3) that gets it out soonest, sharing the 12 outbound drivers (at most 4 per truck) and the 4 truck positions per bay.
+  - Pick routes are the optimised multi-driver routes on the one-way graph.
+  - Times are shown as bias-corrected predictions with a 90th-percentile error band, both measured on the 3,295 simulated trucks.
+- **Dispatch** (`POST /loading/dispatch`) promises the VINs to their trucks and sends the trucks into the running twin. The simulation now loads exactly the entered VINs, in the entered order (`Sim.fixed`), instead of re-picking by spec.
+- Other endpoints: `GET /loading/vin/{vin}`, `GET /vins/parked?q=` (typing help), `GET /loading/example` (oldest cars, mixed by model).
+- Tests: `tests/test_manual_loading.py` (VIN info, duplicates, limits, load order, shared driver pool). Full suite: 108 passed.
+
 ## 2026-12-10 (later): bays at the lorry, one-way by default, FIFO ship-time parking, real car profiles and paint, zoom
 
 - **OBL bays moved onto truck loading area LA1** at the user's request (cars are handed over at the lorry). B1–B3 now sit at 1/6, 1/2 and 5/6 along LA1's centreline. The old coordinates are kept in each feature's `previous_coordinates`, with a backup in `data/annotations_history/`. The geometry MD5 baseline for annotations and markings was re-recorded in `tests/test_geometry_unchanged.py`. This was a deliberate change.

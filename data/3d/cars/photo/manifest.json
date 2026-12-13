@@ -1,0 +1,446 @@
+{
+ "source": "candidates/iter13 (shape_fit.py + bake.py, Renault configurator renders: internal use only)",
+ "models": {
+  "Duster": {
+   "paints": {
+    "OQX1": {
+     "file": "photo/Duster_OQX1.glb",
+     "file_lod": "photo/Duster_OQX1_lod.glb",
+     "name": "pearl white",
+     "score": null
+    },
+    "OVC61": {
+     "file": "photo/Duster_OVC61.glb",
+     "file_lod": "photo/Duster_OVC61_lod.glb",
+     "name": "stealth black",
+     "score": null
+    },
+    "TEK23": {
+     "file": "photo/Duster_TEK23.glb",
+     "file_lod": "photo/Duster_TEK23_lod.glb",
+     "name": "moonlight silver",
+     "score": null
+    },
+    "TEB53": {
+     "file": "photo/Duster_TEB53.glb",
+     "file_lod": "photo/Duster_TEB53_lod.glb",
+     "name": "river blue",
+     "score": null
+    },
+    "TEDQT": {
+     "file": "photo/Duster_TEDQT.glb",
+     "file_lod": "photo/Duster_TEDQT_lod.glb",
+     "name": "mountain jade green",
+     "score": null
+    },
+    "TENBW": {
+     "file": "photo/Duster_TENBW.glb",
+     "file_lod": "photo/Duster_TENBW_lod.glb",
+     "name": "sunset red",
+     "score": null
+    },
+    "BIXCC": {
+     "file": "photo/Duster_BIXCC.glb",
+     "file_lod": "photo/Duster_BIXCC_lod.glb",
+     "name": "pearl white with mystery black roof",
+     "score": {
+      "side": {
+       "iou": 0.9501,
+       "colour": 0.9014,
+       "match": 0.8564
+      },
+      "front34": {
+       "iou": 0.9179,
+       "colour": 0.8874,
+       "match": 0.8145
+      },
+      "rear34": {
+       "iou": 0.9261,
+       "colour": 0.8964,
+       "match": 0.8302
+      },
+      "overall": 0.8337
+     }
+    },
+    "BIYZZ": {
+     "file": "photo/Duster_BIYZZ.glb",
+     "file_lod": "photo/Duster_BIYZZ_lod.glb",
+     "name": "mountain jade green with mystery black roof",
+     "score": {
+      "side": {
+       "iou": 0.952,
+       "colour": 0.8865,
+       "match": 0.8439
+      },
+      "front34": {
+       "iou": 0.9338,
+       "colour": 0.9042,
+       "match": 0.8444
+      },
+      "rear34": {
+       "iou": 0.9268,
+       "colour": 0.9349,
+       "match": 0.8664
+      },
+      "overall": 0.8516
+     }
+    },
+    "BIYWR": {
+     "file": "photo/Duster_BIYWR.glb",
+     "file_lod": "photo/Duster_BIYWR_lod.glb",
+     "name": "river blue with mystery black roof",
+     "score": {
+      "side": {
+       "iou": 0.9533,
+       "colour": 0.8767,
+       "match": 0.8357
+      },
+      "front34": {
+       "iou": 0.9358,
+       "colour": 0.8995,
+       "match": 0.8418
+      },
+      "rear34": {
+       "iou": 0.9268,
+       "colour": 0.9311,
+       "match": 0.863
+      },
+      "overall": 0.8468
+     }
+    }
+   },
+   "colours": {
+    "Pearl White": "OQX1",
+    "Moonlight Silver": "TEK23",
+    "Stealth Black": "OVC61",
+    "River Blue": "TEB53",
+    "Sunset Red": "TENBW",
+    "Mountain Jade Green": "TEDQT",
+    "Pearl White dual-tone": "BIXCC",
+    "River Blue dual-tone": "BIYWR",
+    "Mountain Jade Green dual-tone": "BIYZZ"
+   },
+   "missing": [
+    "Sunset Red dual-tone"
+   ],
+   "fit_iou": {
+    "side": 0.9661,
+    "front34": 0.9435,
+    "rear34": 0.943
+   },
+   "paint_match_range": [
+    0.8337,
+    0.8516
+   ]
+  },
+  "Kiger": {
+   "paints": {
+    "TERCA": {
+     "file": "photo/Kiger_TERCA.glb",
+     "file_lod": "photo/Kiger_TERCA_lod.glb",
+     "name": "caspian blue",
+     "score": null
+    },
+    "TEKAD": {
+     "file": "photo/Kiger_TEKAD.glb",
+     "file_lod": "photo/Kiger_TEKAD_lod.glb",
+     "name": "shadow grey",
+     "score": {
+      "side": {
+       "iou": 0.9688,
+       "colour": 0.9128,
+       "match": 0.8843
+      },
+      "front34": {
+       "iou": 0.9216,
+       "colour": 0.9154,
+       "match": 0.8436
+      },
+      "rear34": {
+       "iou": 0.9463,
+       "colour": 0.9315,
+       "match": 0.8815
+      },
+      "overall": 0.8698
+     }
+    },
+    "TEK23": {
+     "file": "photo/Kiger_TEK23.glb",
+     "file_lod": "photo/Kiger_TEK23_lod.glb",
+     "name": "moonlight silver",
+     "score": {
+      "side": {
+       "iou": 0.9678,
+       "colour": 0.8814,
+       "match": 0.853
+      },
+      "front34": {
+       "iou": 0.9052,
+       "colour": 0.889,
+       "match": 0.8047
+      },
+      "rear34": {
+       "iou": 0.9431,
+       "colour": 0.9142,
+       "match": 0.8622
+      },
+      "overall": 0.84
+     }
+    },
+    "TED37": {
+     "file": "photo/Kiger_TED37.glb",
+     "file_lod": "photo/Kiger_TED37_lod.glb",
+     "name": "oasis yellow",
+     "score": null
+    },
+    "OVC61": {
+     "file": "photo/Kiger_OVC61.glb",
+     "file_lod": "photo/Kiger_OVC61_lod.glb",
+     "name": "stealth black",
+     "score": null
+    },
+    "OD34": {
+     "file": "photo/Kiger_OD34.glb",
+     "file_lod": "photo/Kiger_OD34_lod.glb",
+     "name": "ice cool white",
+     "score": null
+    },
+    "BIYZM": {
+     "file": "photo/Kiger_BIYZM.glb",
+     "file_lod": "photo/Kiger_BIYZM_lod.glb",
+     "name": "oasis yellow with mystery black roof",
+     "score": null
+    },
+    "BIYZK": {
+     "file": "photo/Kiger_BIYZK.glb",
+     "file_lod": "photo/Kiger_BIYZK_lod.glb",
+     "name": "shadow grey mystery black roof",
+     "score": {
+      "side": {
+       "iou": 0.9689,
+       "colour": 0.9123,
+       "match": 0.884
+      },
+      "front34": {
+       "iou": 0.9228,
+       "colour": 0.9161,
+       "match": 0.8454
+      },
+      "rear34": {
+       "iou": 0.9463,
+       "colour": 0.9313,
+       "match": 0.8814
+      },
+      "overall": 0.8703
+     }
+    },
+    "BIXYV": {
+     "file": "photo/Kiger_BIXYV.glb",
+     "file_lod": "photo/Kiger_BIXYV_lod.glb",
+     "name": "radiant red with mystery black roof",
+     "score": {
+      "side": {
+       "iou": 0.9701,
+       "colour": 0.9117,
+       "match": 0.8844
+      },
+      "front34": {
+       "iou": 0.9237,
+       "colour": 0.9064,
+       "match": 0.8373
+      },
+      "rear34": {
+       "iou": 0.9464,
+       "colour": 0.9202,
+       "match": 0.8709
+      },
+      "overall": 0.8642
+     }
+    },
+    "BIXNY": {
+     "file": "photo/Kiger_BIXNY.glb",
+     "file_lod": "photo/Kiger_BIXNY_lod.glb",
+     "name": "ice cool white with mystery black roof",
+     "score": null
+    },
+    "BIXYV1T": {
+     "file": "photo/Kiger_BIXYV1T.glb",
+     "file_lod": "photo/Kiger_BIXYV1T_lod.glb",
+     "name": "radiant red",
+     "score": null,
+     "derived": "no configurator render: radiant red with mystery black roof with the roof repainted (1.4 % of the texture), roof area from the shadow grey single / dual-tone pair"
+    }
+   },
+   "colours": {
+    "Oasis Yellow": "TED37",
+    "Shadow Grey": "TEKAD",
+    "Caspian Blue": "TERCA",
+    "Ice Cool White": "OD34",
+    "Moonlight Silver": "TEK23",
+    "Stealth Black": "OVC61",
+    "Radiant Red": "BIXYV1T",
+    "Oasis Yellow dual-tone": "BIYZM",
+    "Shadow Grey dual-tone": "BIYZK",
+    "Ice Cool White dual-tone": "BIXNY",
+    "Radiant Red dual-tone": "BIXYV"
+   },
+   "missing": [],
+   "fit_iou": {
+    "side": 0.9705,
+    "front34": 0.9284,
+    "rear34": 0.9477
+   },
+   "paint_match_range": [
+    0.84,
+    0.8703
+   ]
+  },
+  "Kwid": {
+   "paints": {
+    "OD34": {
+     "file": "photo/Kwid_OD34.glb",
+     "file_lod": "photo/Kwid_OD34_lod.glb",
+     "name": "Ice Cool White",
+     "score": null
+    },
+    "TERRD": {
+     "file": "photo/Kwid_TERRD.glb",
+     "file_lod": "photo/Kwid_TERRD_lod.glb",
+     "name": "Zanskar Blue",
+     "score": null
+    },
+    "TEK23": {
+     "file": "photo/Kwid_TEK23.glb",
+     "file_lod": "photo/Kwid_TEK23_lod.glb",
+     "name": "Moonlight Silver",
+     "score": null
+    },
+    "TED18": {
+     "file": "photo/Kwid_TED18.glb",
+     "file_lod": "photo/Kwid_TED18_lod.glb",
+     "name": "Outback Bronze",
+     "score": null
+    },
+    "TEB76": {
+     "file": "photo/Kwid_TEB76.glb",
+     "file_lod": "photo/Kwid_TEB76_lod.glb",
+     "name": "Fiery Red",
+     "score": null
+    },
+    "BIYXB": {
+     "file": "photo/Kwid_BIYXB.glb",
+     "file_lod": "photo/Kwid_BIYXB_lod.glb",
+     "name": "Ice Cool White with black roof",
+     "score": {
+      "side": {
+       "iou": 0.9541,
+       "colour": 0.8975,
+       "match": 0.8563
+      },
+      "front34": {
+       "iou": 0.9247,
+       "colour": 0.7981,
+       "match": 0.738
+      },
+      "rear34": {
+       "iou": 0.9035,
+       "colour": 0.9017,
+       "match": 0.8147
+      },
+      "overall": 0.803
+     }
+    },
+    "BIYWP": {
+     "file": "photo/Kwid_BIYWP.glb",
+     "file_lod": "photo/Kwid_BIYWP_lod.glb",
+     "name": "Fiery Red with black roof",
+     "score": {
+      "side": {
+       "iou": 0.9646,
+       "colour": 0.9283,
+       "match": 0.8954
+      },
+      "front34": {
+       "iou": 0.9505,
+       "colour": 0.8303,
+       "match": 0.7891
+      },
+      "rear34": {
+       "iou": 0.9445,
+       "colour": 0.9238,
+       "match": 0.8725
+      },
+      "overall": 0.8523
+     }
+    },
+    "BIXYR": {
+     "file": "photo/Kwid_BIXYR.glb",
+     "file_lod": "photo/Kwid_BIXYR_lod.glb",
+     "name": "Moonlight Silver with black roof",
+     "score": {
+      "side": {
+       "iou": 0.9592,
+       "colour": 0.9012,
+       "match": 0.8645
+      },
+      "front34": {
+       "iou": 0.9259,
+       "colour": 0.8831,
+       "match": 0.8176
+      },
+      "rear34": {
+       "iou": 0.9099,
+       "colour": 0.9022,
+       "match": 0.821
+      },
+      "overall": 0.8344
+     }
+    },
+    "BIYXD": {
+     "file": "photo/Kwid_BIYXD.glb",
+     "file_lod": "photo/Kwid_BIYXD_lod.glb",
+     "name": "Zanskar Blue with black roof",
+     "score": {
+      "side": {
+       "iou": 0.9643,
+       "colour": 0.9317,
+       "match": 0.8985
+      },
+      "front34": {
+       "iou": 0.951,
+       "colour": 0.8418,
+       "match": 0.8005
+      },
+      "rear34": {
+       "iou": 0.9444,
+       "colour": 0.9276,
+       "match": 0.876
+      },
+      "overall": 0.8583
+     }
+    }
+   },
+   "colours": {
+    "Ice Cool White": "OD34",
+    "Fiery Red": "TEB76",
+    "Moonlight Silver": "TEK23",
+    "Zanskar Blue": "TERRD",
+    "Outback Bronze": "TED18",
+    "Ice Cool White dual-tone": "BIYXB",
+    "Fiery Red dual-tone": "BIYWP",
+    "Moonlight Silver dual-tone": "BIXYR",
+    "Zanskar Blue dual-tone": "BIYXD"
+   },
+   "missing": [],
+   "fit_iou": {
+    "side": 0.9741,
+    "front34": 0.9558,
+    "rear34": 0.9534
+   },
+   "paint_match_range": [
+    0.803,
+    0.8583
+   ]
+  }
+ }
+}

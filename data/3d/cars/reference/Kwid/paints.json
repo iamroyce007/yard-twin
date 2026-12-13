@@ -7,9 +7,7 @@
   "side_px": [
    1054,
    519
-  ],
-  "hex_cal": "#d1d4d4",
-  "exposure_gain": 0.979
+  ]
  },
  "TERRD": {
   "name": "Zanskar Blue",
@@ -19,9 +17,7 @@
   "side_px": [
    1054,
    519
-  ],
-  "hex_cal": "#21566e",
-  "exposure_gain": 0.979
+  ]
  },
  "TEK23": {
   "name": "Moonlight Silver",
@@ -31,9 +27,7 @@
   "side_px": [
    1054,
    519
-  ],
-  "hex_cal": "#b1b6ba",
-  "exposure_gain": 0.979
+  ]
  },
  "TED18": {
   "name": "Outback Bronze",
@@ -43,9 +37,7 @@
   "side_px": [
    1054,
    519
-  ],
-  "hex_cal": "#4c4c42",
-  "exposure_gain": 0.979
+  ]
  },
  "TEB76": {
   "name": "Fiery Red",
@@ -55,9 +47,51 @@
   "side_px": [
    1054,
    519
-  ],
-  "hex_cal": "#7b302f",
-  "exposure_gain": 0.979
+  ]
  },
- "_side_view": "view_3.jpg"
+ "_side_view": "view_3.jpg",
+ "BIYXB": {
+  "name": "Ice Cool White with black roof",
+  "hex": "#d4d7d8",
+  "side_hex": "#84898f",
+  "roof_hex": "#ffffff",
+  "side_px": [
+   1054,
+   519
+  ],
+  "source": "swatch BIYXB from the configurator page (2026-12-13)"
+ },
+ "BIYWP": {
+  "name": "Fiery Red with black roof",
+  "hex": "#794340",
+  "side_hex": "#84898f",
+  "roof_hex": "#ffffff",
+  "side_px": [
+   1054,
+   519
+  ],
+  "source": "swatch BIYWP from the configurator page (2026-12-13)"
+ },
+ "BIXYR": {
+  "name": "Moonlight Silver with black roof",
+  "hex": "#b1b6bb",
+  "side_hex": "#84898f",
+  "roof_hex": "#ffffff",
+  "side_px": [
+   1054,
+   519
+  ],
+  "source": "swatch BIXYR from the configurator page (2026-12-13)"
+ },
+ "BIYXD": {
+  "name": "Zanskar Blue with black roof",
+  "hex": "#3f5a72",
+  "side_hex": "#84898f",
+  "roof_hex": "#ffffff",
+  "side_px": [
+   1054,
+   519
+  ],
+  "source": "swatch BIYXD from the configurator page (2026-12-13)"
+ }
 }

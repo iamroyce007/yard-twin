@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Car-carrier loading simulation — Yard twin</title>
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+               "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/" } }
+</script>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0e12; color: #e8edf2; font: 13px system-ui, sans-serif; }
+  #wrap { display: grid; grid-template-columns: 1fr 430px; height: 100%; }
+  #view { position: relative; }
+  #view canvas { display: block; }
+  #hud { position: absolute; left: 10px; top: 10px; background: #0c1015d9; border: 1px solid #1e252e; border-radius: 8px; padding: 8px 10px; }
+  #hud .t { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  #mini { position: absolute; left: 10px; bottom: 10px; width: 300px; height: 220px; background: #0c1015e6; border: 1px solid #1e252e; border-radius: 8px; }
+  #mini span { position: absolute; left: 8px; top: 4px; font-size: 11px; color: #9aa6b2; }
+  aside { border-left: 1px solid #1e252e; padding: 10px; overflow: auto; }
+  h3 { margin: 4px 0 8px; font-size: 14px; }
+  .bar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+  button, select { border: 1px solid #2b3440; background: #151a21; color: #e8edf2; border-radius: 6px; padding: 4px 10px; cursor: pointer; font: inherit; }
+  button.primary { background: #1f6feb; border-color: #1f6feb; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { padding: 3px 4px; border-bottom: 1px solid #1e252e; text-align: left; vertical-align: top; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; border: 1px solid #0006; vertical-align: -1px; margin-right: 3px; }
+  .st { font-size: 11px; padding: 1px 6px; border-radius: 9px; background: #222a33; white-space: nowrap; }
+  .st.drive { background: #1f6feb55; } .st.wait { background: #bf870055; } .st.load { background: #8250df66; } .st.on { background: #1a7f3766; } .st.bad { background: #d1242f66; }
+  .note { font-size: 11px; color: #8b96a3; margin-top: 8px; line-height: 1.4; }
+  .sub { color: #e3b341; font-size: 11px; }
+  button.def { padding: 1px 6px; font-size: 11px; background: #3a1d1d; border-color: #5a2a2a; }
+  #log { font-size: 11px; color: #b6c2ce; margin-top: 8px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="view">
+    <div id="hud"><div class="t" id="clock">00:00</div><div id="phase">—</div></div>
+    <div id="mini"><span>Pick drives: slot → bay</span><canvas id="mc" width="300" height="220"></canvas></div>
+  </div>
+  <aside>
+    <h3>Car-carrier loading simulation</h3>
+    <div class="bar">
+      <select id="truck" aria-label="Truck"></select>
+      <button id="play" class="primary">▶ Play</button>
+      <button id="restart">⟲ Restart</button>
+      <select id="speed" aria-label="Speed"><option value="10">10×</option><option value="30" selected>30×</option><option value="60">60×</option><option value="120">120×</option></select>
+      <button id="demo" title="Plan the oldest parked cars into a truck">New demo plan</button>
+    </div>
+    <div id="sum"></div>
+    <table><thead><tr><th>Deck</th><th>Car</th><th>Slot · drive</th><th>Status</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+    <div id="log"></div>
+    <div class="note">
+      Times are simulated minutes from the start of picking at the bay (truck check-in included). Each car reaches the bay at the
+      planner's ETA (shortest drive on the one-way yard graph) and is driven up the ramp and secured in <span id="lpc">—</span>; the next car
+      starts when it has arrived and the previous one is secured. The carrier is a generic 7-car layout: one car on the head-rack over the cab
+      (position 1), three on the upper deck (2–4), three on the lower deck (5–7); the upper deck is filled first, tallest cars ride on the lower deck.
+      Its dimensions are illustrative (18 m × 2.6 m from data/3d/assets.json; decks placed so the tallest car, the 1.66 m Duster, clears the deck above), not a measured vehicle. Car shapes are simple proxies with the catalogue length, width, height and colour.
+      "Report defect" holds that VIN and re-plans: the planner swaps in the oldest free car of the same model, variant and colour, nearest to the bay.
+    </div>
+  </aside>
+</div>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+async function j(url, opt) { const r = await fetch(url, opt); if (!r.ok) throw new Error((await r.text()).slice(0, 300)); return r.json(); }
+const post = (url, body) => j(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+// ------------------------------------------------------------ scene
+const view = $("#view");
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+view.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9fb4c7);
+scene.fog = new THREE.Fog(0x9fb4c7, 80, 220);
+const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 500);
+camera.position.set(-22, 12, 22);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(-2, 1.5, 0); controls.update();
+scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 1.4));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.position.set(-20, 30, 15); sun.castShadow = true;
+Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 30, bottom: -30 }); sun.shadow.mapSize.set(2048, 2048);
+scene.add(sun);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ color: 0x5d6166, roughness: 1 }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+// bay hardstand + markings
+const pad = new THREE.Mesh(new THREE.PlaneGeometry(60, 26), new THREE.MeshStandardMaterial({ color: 0x777b80, roughness: 0.95 }));
+pad.rotation.x = -Math.PI / 2; pad.position.set(-8, 0.01, 2); pad.receiveShadow = true; scene.add(pad);
+const lineMat = new THREE.MeshBasicMaterial({ color: 0xf2d34b });
+for (const z of [-1.8, 1.8]) { const l = new THREE.Mesh(new THREE.PlaneGeometry(26, 0.15), lineMat); l.rotation.x = -Math.PI / 2; l.position.set(-1, 0.02, z); scene.add(l); }
+
+// ------------------------------------------------------------ the long car carrier (front = +x)
+const TR = { L: 18, W: 2.6, H: 4.0 };
+const LOW = 0.45, UP = 2.3, HEAD = 2.6;              // deck heights (m), illustrative: 1.66 m Duster clears the upper deck
+const DECKX = { 1: 6.6, 2: 2.5, 3: -2.0, 4: -6.5, 5: 2.5, 6: -2.0, 7: -6.5 };
+const DECKY = { 1: HEAD, 2: UP, 3: UP, 4: UP, 5: LOW, 6: LOW, 7: LOW };
+const REAR = -9.0, RAMP_END = -13.2;
+const truck = new THREE.Group(); scene.add(truck);
+const M = (c, r = 0.6, m = 0.2) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
+const steel = M(0x3b4450, 0.5, 0.6), red = M(0xa8262b, 0.45, 0.3), glassM = M(0x1b2733, 0.1, 0.5), tyre = M(0x151515, 0.9, 0), rim = M(0x9aa0a6, 0.4, 0.8);
+function box(w, h, d, mat, x, y, z) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; truck.add(m); return m; }
+// tractor cab (cab-over), chassis, fuel tank
+box(2.3, 1.75, 2.5, red, 7.9, 1.5, 0);
+box(0.08, 0.8, 2.2, glassM, 9.06, 1.85, 0);
+box(1.0, 0.5, 2.3, steel, 8.6, 0.55, 0);
+box(10.5, 0.35, 1.0, steel, 4.3, 0.75, 0);
+box(1.4, 0.5, 0.5, M(0x8a9199, 0.4, 0.7), 5.6, 0.7, -1.1);
+// head-rack over the cab
+box(3.6, 0.12, TR.W, steel, 6.6, HEAD - 0.06, 0);
+for (const x of [5.0, 8.2]) for (const z of [-1.2, 1.2]) box(0.12, HEAD - 1.0, 0.12, steel, x, (HEAD + 1.0) / 2 + 0.1, z);
+// trailer: lower deck, upper deck, side posts, top rails
+box(13.9, 0.14, TR.W, steel, -2.0, LOW - 0.07, 0);
+box(13.9, 0.12, TR.W, steel, -2.0, UP - 0.06, 0);
+for (let x = -8.8; x <= 4.8; x += 2.3) for (const z of [-1.25, 1.25]) box(0.14, TR.H - LOW, 0.14, steel, x, (TR.H + LOW) / 2, z);
+for (const z of [-1.25, 1.25]) { box(13.9, 0.1, 0.1, steel, -2.0, TR.H - 0.05, z); box(13.9, 0.1, 0.1, steel, -2.0, UP + 0.45, z); }
+// wheels
+function wheel(x, z) {
+  const g = new THREE.Group();
+  const t = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.35, 24), tyre); t.rotation.x = Math.PI / 2; t.castShadow = true; g.add(t);
+  const r = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.37, 16), rim); r.rotation.x = Math.PI / 2; g.add(r);
+  g.position.set(x, 0.5, z); truck.add(g);
+}
+for (const x of [8.0, 3.6, 2.5, -6.2, -7.3]) for (const z of [-1.1, 1.1]) wheel(x, z);
+// ramps (shown while that deck is loading)
+function ramp(y0, y1, x0, x1) {
+  const len = Math.hypot(x1 - x0, y1 - y0);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(len, 0.08, 2.2), M(0x58606a, 0.6, 0.6));
+  m.position.set((x0 + x1) / 2, (y0 + y1) / 2, 0); m.rotation.z = Math.atan2(y1 - y0, x1 - x0); m.castShadow = true; truck.add(m); return m;
+}
+const rampUp = ramp(0.02, UP, RAMP_END, REAR), rampLow = ramp(0.02, LOW, REAR - 3.0, REAR);
+rampLow.visible = false;
+// slope up to the head-rack from the upper deck
+ramp(UP, HEAD, 4.5, 5.0);
+
+// ------------------------------------------------------------ cars (proxies)
+let TYPES = { SUV: { w: 1.95, l: 4.7, h: 1.7 }, SEDAN: { w: 1.75, l: 4.5, h: 1.48 }, HATCHBACK: { w: 1.65, l: 4.0, h: 1.52 } };
+let HEX = {}, DIMS = {};
+function carMesh(d) {
+  const t = DIMS[d.model] || TYPES[(d.body_type || "").toUpperCase()] || TYPES.HATCHBACK;
+  const g = new THREE.Group();
+  const paint = new THREE.MeshStandardMaterial({ color: HEX[`${d.model}|${d.colour}`] || "#9aa0a6", roughness: 0.35, metalness: 0.4 });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(t.l, t.h * 0.42, t.w), paint); body.position.y = 0.3 + t.h * 0.21; g.add(body);
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(t.l * 0.52, t.h * 0.36, t.w * 0.9), paint); cab.position.set(-t.l * 0.05, 0.3 + t.h * 0.6, 0); g.add(cab);
+  const gl = new THREE.Mesh(new THREE.BoxGeometry(t.l * 0.53, t.h * 0.26, t.w * 0.91), glassM); gl.position.copy(cab.position); g.add(gl);
+  for (const x of [t.l * 0.33, -t.l * 0.33]) for (const z of [-t.w * 0.45, t.w * 0.45]) {
+    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.31, 0.22, 16), tyre); w.rotation.x = Math.PI / 2; w.position.set(x, 0.31, z); g.add(w);
+  }
+  g.traverse((m) => { if (m.isMesh) m.castShadow = true; });
+  g.userData.len = t.l;
+  scene.add(g);
+  return g;
+}
+
+// path a car follows when it is driven up from the queue onto deck position p (truck frame = world frame here)
+function deckPath(p, qz) {
+  const pts = [[RAMP_END - 9, 0, qz], [RAMP_END - 4, 0, 0], [RAMP_END - 0.5, 0, 0]];
+  if (p >= 5) pts.push([REAR - 3.0, 0, 0], [REAR, LOW, 0], [DECKX[p], LOW, 0]);
+  else {
+    pts.push([REAR, UP, 0]);
+    if (p === 1) pts.push([4.5, UP, 0], [5.0, HEAD, 0], [DECKX[1], HEAD, 0]);
+    else pts.push([DECKX[p], UP, 0]);
+  }
+  return pts.map((q) => new THREE.Vector3(...q));
+}
+function along(pts, f) {          // position + pitch at fraction f of the polyline length
+  const seg = []; let L = 0;
+  for (let i = 1; i < pts.length; i++) { const l = pts[i].distanceTo(pts[i - 1]); seg.push(l); L += l; }
+  let s = Math.max(0, Math.min(1, f)) * L;
+  for (let i = 0; i < seg.length; i++) {
+    if (s <= seg[i] || i === seg.length - 1) {
+      const a = pts[i], b = pts[i + 1], u = seg[i] ? Math.min(1, s / seg[i]) : 1;
+      const dx = b.x - a.x, dz = b.z - a.z;
+      return { p: a.clone().lerp(b, u), yaw: Math.atan2(-dz, dx), pitch: Math.atan2(b.y - a.y, Math.hypot(dx, dz)) };
+    }
+    s -= seg[i];
+  }
+}
+
+// ------------------------------------------------------------ simulation model
+const S = { plan: null, k: 0, cars: [], t: 0, T: 1, playing: false, speed: 30, lpc: 240, checkin: 600, drive_ms: 15 / 3.6 };
+function build(plan, k) {
+  for (const c of S.cars) if (c.mesh) scene.remove(c.mesh);
+  S.plan = plan; S.k = k;
+  const t = plan.trucks[k];
+  S.lpc = plan.summary.load_per_car_s || 240; S.checkin = plan.summary.truck_checkin_s || 0;
+  $("#lpc").textContent = `${Math.round(S.lpc / 60)} min`;
+  const stops = {};
+  (t.routes || []).forEach((r) => r.stops.forEach((s) => (stops[s.vin] = { ...s, driver: r.driver })));
+  const ok = t.cars.filter((c) => c.ok && c.deck_pos).sort((a, b) => a.load_seq - b.load_seq);
+  let prev = S.checkin;
+  S.cars = ok.map((c, i) => {
+    const s = stops[c.vin] || {};
+    const arrive = (s.eta_s ?? 0);
+    const start = Math.max(arrive, prev); prev = start + S.lpc;
+    return { ...c, stop: s, arrive, depart: arrive - (s.drive_m || 0) / S.drive_ms, start, end: start + S.lpc, qz: 5 + (i % 4) * 2.6, mesh: carMesh(c) };
+  });
+  S.bad = t.cars.filter((c) => !c.ok);
+  S.T = (S.cars.length ? S.cars[S.cars.length - 1].end : 0) + 30;
+  S.t = Math.min(0, ...S.cars.map((c) => c.depart)) - 10;
+  S.t0 = S.t;
+  setupMini(t);
+  table(t);
+  $("#sum").innerHTML = t.bay ? `<b>${esc(t.truck_id)}</b> at bay <b>${esc(t.bay)}</b> · ${S.cars.length} cars · ${t.drivers} drivers · ` +
+    `picking ${t.picking_min} min · loaded at +${(S.T / 60).toFixed(1)} min (sim)` : esc(t.note || "not planned");
+  frame(0);
+}
+function status(c, t) {
+  if (t < c.depart) return ["parked", ""];
+  if (t < c.arrive) return ["driving to bay", "drive"];
+  if (t < c.start) return ["waiting at bay", "wait"];
+  if (t < c.end) return ["loading", "load"];
+  return ["on deck", "on"];
+}
+const fmtT = (s) => `${s < 0 ? "−" : ""}${String(Math.floor(Math.abs(s) / 60)).padStart(2, "0")}:${String(Math.floor(Math.abs(s) % 60)).padStart(2, "0")}`;
+function frame(dt) {
+  if (S.playing) { S.t += dt * S.speed; if (S.t >= S.T) { S.t = S.T; S.playing = false; $("#play").textContent = "▶ Play"; } }
+  const t = S.t;
+  let phase = "trucks waiting for cars", lowPhase = false;
+  for (const c of S.cars) {
+    const [, cls] = status(c, t);
+    const m = c.mesh;
+    m.visible = cls !== "" && cls !== "drive";
+    if (cls === "wait") { m.position.set(RAMP_END - 9, 0, c.qz); m.rotation.set(0, 0, 0); }
+    else if (cls === "load" || cls === "on") {
+      const f = cls === "on" ? 1 : Math.min(1, (t - c.start) / (S.lpc * 0.55));
+      const a = along(deckPath(c.deck_pos, c.qz), f);
+      m.position.copy(a.p); m.rotation.set(0, a.yaw, a.pitch, "YXZ");
+      if (cls === "load") { phase = f < 1 ? `driving ${c.vin} up to position ${c.deck_pos}` : `securing ${c.vin} (straps, chocks)`; lowPhase = c.deck_pos >= 5; }
+    }
+  }
+  if (S.cars.length && t >= S.cars[S.cars.length - 1].end) phase = "loaded — truck ready to leave";
+  else if (S.cars.some((c) => t >= c.end) && !S.cars.some((c) => status(c, t)[1] === "load")) phase = "waiting for the next car";
+  rampUp.visible = !lowPhase; rampLow.visible = lowPhase;
+  $("#clock").textContent = fmtT(t); $("#phase").textContent = phase;
+  for (const c of S.cars) {
+    const [txt, cls] = status(c, t);
+    if (c.stEl && c.stEl.dataset.s !== txt) { c.stEl.dataset.s = txt; c.stEl.textContent = txt; c.stEl.className = "st " + cls; c.defEl.disabled = cls === "load" || cls === "on"; }
+  }
+  drawMini(t);
+}
+
+// ------------------------------------------------------------ table + defects
+function table(t) {
+  const rows = $("#rows"); rows.innerHTML = "";
+  for (const c of S.cars) {
+    const tr = document.createElement("tr");
+    const hex = HEX[`${c.model}|${c.colour}`] || "#999";
+    tr.innerHTML = `<td class="n">${c.deck_pos}<br><span class="sub">${c.deck}</span></td>` +
+      `<td><b>${esc(c.model)}</b> ${esc(c.variant)}<br><span class="sw" style="background:${hex}"></span>${esc(c.colour)} · ${esc(c.body_type)}<br><code>${esc(c.vin)}</code>` +
+      (c.substituted_for ? `<br><span class="sub">↻ replaces ${esc(c.substituted_for.vin)} — ${esc(c.substituted_for.problem)}</span>` : "") +
+      `<br><span class="sub" style="color:#8b96a3">built ${c.days_since_production} d ago${c.older_same_spec ? ` · ${c.older_same_spec} older same-spec free` : ""}</span></td>` +
+      `<td>${esc(c.slot_id || "—")}<br>${c.stop.drive_m != null ? c.stop.drive_m.toFixed(0) + " m" : ""}${c.stop.driver ? ` · driver ${c.stop.driver}` : ""}<br>at bay +${(c.arrive / 60).toFixed(1)} min</td>` +
+      `<td><span class="st">—</span></td><td><button class="def" title="Report a defect on this car">Defect</button></td>`;
+    c.stEl = tr.querySelector(".st"); c.defEl = tr.querySelector(".def");
+    c.defEl.onclick = () => defect(c);
+    rows.appendChild(tr);
+  }
+  for (const c of S.bad) {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td></td><td><code>${esc(c.vin)}</code></td><td colspan="3"><span class="st bad">${esc(c.problem)}</span>${c.replacement_problem ? `<br><span class="sub">${esc(c.replacement_problem)}</span>` : ""}</td>`;
+    rows.appendChild(tr);
+  }
+}
+async function defect(c) {
+  const what = prompt(`Defect on ${c.vin} (${c.model} ${c.variant}, ${c.colour}) — describe it:`, "scratch on rear door");
+  if (!what) return;
+  try {
+    const r = await post("/loading/defect", { vin: c.vin, defect: what });
+    log(`${c.vin} held: ${what}.` + (r.replacement ? ` Replacement ${r.replacement.vin} (slot ${r.replacement.slot_id}, ${r.replacement.drive_to_bay_m ?? "?"} m to bay, ` +
+        `${r.replacement.hours_newer_than_oldest} h newer than the oldest free car of this spec).` : r.truck_id ? ` No replacement: ${r.replacement_problem}` : ""));
+  } catch (e) { log(`defect report failed: ${e.message}`); return; }
+  // re-plan this truck with the same VIN list: the held car is substituted by the planner
+  const t = S.plan.trucks[S.k];
+  const vins = t.cars.map((x) => x.vin);
+  const p = await post("/loading/plan", { trucks: [{ truck_id: t.truck_id, vins }] });
+  S.plan.trucks[S.k] = p.trucks[0]; S.plan.summary = { ...S.plan.summary, ...p.summary };
+  const keep = S.t; build(S.plan, S.k); S.t = Math.max(S.t0, Math.min(keep, S.T)); frame(0);
+}
+function log(s) { $("#log").textContent = `${fmtT(S.t)}  ${s}\n` + $("#log").textContent; }
+
+// ------------------------------------------------------------ mini map of the pick drives (lon/lat)
+const mc = $("#mc"), mx = mc.getContext("2d");
+let MB = null;
+function setupMini(t) {
+  const pts = []; (t.routes || []).forEach((r) => r.stops.forEach((s) => s.drive_path.forEach((q) => pts.push(q))));
+  if (!pts.length) { MB = null; return; }
+  const lon = pts.map((q) => q[0]), lat = pts.map((q) => q[1]);
+  const k = Math.cos((Math.min(...lat) + Math.max(...lat)) / 2 * Math.PI / 180);
+  MB = { x0: Math.min(...lon), x1: Math.max(...lon), y0: Math.min(...lat), y1: Math.max(...lat), k };
+}
+function toMini(q) {
+  const w = (MB.x1 - MB.x0) * MB.k || 1e-6, h = MB.y1 - MB.y0 || 1e-6, s = Math.min(280 / w, 190 / h);
+  return [10 + ((q[0] - MB.x0) * MB.k) * s + (280 - w * s) / 2, 22 + (MB.y1 - q[1]) * s + (190 - h * s) / 2];
+}
+function pathAt(path, f) {
+  const P = path.map(toMini); const seg = []; let L = 0;
+  for (let i = 1; i < P.length; i++) { const l = Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); seg.push(l); L += l; }
+  let s = f * L;
+  for (let i = 0; i < seg.length; i++) { if (s <= seg[i]) { const u = seg[i] ? s / seg[i] : 0; return [P[i][0] + (P[i + 1][0] - P[i][0]) * u, P[i][1] + (P[i + 1][1] - P[i][1]) * u]; } s -= seg[i]; }
+  return P[P.length - 1];
+}
+function drawMini(t) {
+  mx.clearRect(0, 0, 300, 220);
+  if (!MB) return;
+  for (const c of S.cars) {
+    const path = c.stop.drive_path; if (!path) continue;
+    mx.strokeStyle = "#4b5866"; mx.lineWidth = 1.5; mx.beginPath();
+    path.map(toMini).forEach(([x, y], i) => (i ? mx.lineTo(x, y) : mx.moveTo(x, y))); mx.stroke();
+  }
+  const bay = S.cars.find((c) => c.stop.drive_path)?.stop.drive_path.slice(-1)[0];
+  if (bay) { const [x, y] = toMini(bay); mx.fillStyle = "#ff7f0e"; mx.fillRect(x - 5, y - 5, 10, 10); mx.fillStyle = "#e8edf2"; mx.font = "11px system-ui"; mx.fillText(`bay ${S.plan.trucks[S.k].bay}`, x + 7, y + 4); }
+  for (const c of S.cars) {
+    const path = c.stop.drive_path; if (!path) continue;
+    const [, cls] = status(c, t);
+    if (cls === "load" || cls === "on" || cls === "wait") continue;
+    const f = cls === "drive" ? (t - c.depart) / Math.max(1, c.arrive - c.depart) : 0;
+    const [x, y] = pathAt(path, f);
+    mx.fillStyle = HEX[`${c.model}|${c.colour}`] || "#9aa0a6"; mx.strokeStyle = "#fff"; mx.lineWidth = 1;
+    mx.beginPath(); mx.arc(x, y, cls === "drive" ? 5 : 3.5, 0, 7); mx.fill(); mx.stroke();
+  }
+}
+
+// ------------------------------------------------------------ wiring
+function resize() { const w = view.clientWidth, h = view.clientHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+addEventListener("resize", resize);
+let last = performance.now();
+renderer.setAnimationLoop((now) => { const dt = Math.min(0.1, (now - last) / 1000); last = now; if (S.plan) frame(dt); controls.update(); renderer.render(scene, camera); });
+$("#play").onclick = () => { if (S.t >= S.T) S.t = S.t0; S.playing = !S.playing; $("#play").textContent = S.playing ? "❚❚ Pause" : "▶ Play"; };
+$("#restart").onclick = () => { S.t = S.t0; frame(0); };
+$("#speed").onchange = (e) => (S.speed = +e.target.value);
+$("#truck").onchange = (e) => build(S.plan, +e.target.value);
+async function demo() {
+  const ex = await j("/loading/example");
+  return post("/loading/plan", { trucks: ex.slice(0, 3) });
+}
+$("#demo").onclick = async () => start(await demo(), 0);
+function start(plan, k) {
+  const sel = $("#truck"); sel.innerHTML = "";
+  plan.trucks.forEach((t, i) => { const o = document.createElement("option"); o.value = i; o.textContent = `${t.truck_id}${t.bay ? " · bay " + t.bay : " · not planned"}`; sel.appendChild(o); });
+  sel.value = k; build(plan, k);
+}
+(async function init() {
+  resize();
+  try {
+    const [a, cat] = await Promise.all([j("/3d/data/assets.json"), j("/catalog")]);
+    TYPES = { ...TYPES, ...a.types };
+    cat.colours.forEach((c) => (HEX[`${c.model}|${c.colour}`] = c.hex));
+    cat.models.forEach((m) => (DIMS[m.model] = { l: m.length_mm / 1000, w: m.width_mm / 1000, h: m.height_mm / 1000 }));
+  } catch { /* proxies keep defaults */ }
+  const q = new URLSearchParams(location.search);
+  let plan = null;
+  try { plan = JSON.parse(localStorage.getItem("carrierPlan") || "null"); } catch { plan = null; }
+  if (!plan || q.has("demo")) plan = await demo();
+  start(plan, Math.min(+(q.get("truck") || 0), plan.trucks.length - 1));
+  if (q.has("play")) $("#play").click();
+})();
+</script>
+</body>
+</html>

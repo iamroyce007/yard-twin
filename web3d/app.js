@@ -115,6 +115,38 @@ async function loadGlbKits() {
     catch (e) { console.warn("car model", name, e); }
   }
 }
+// Photo-fitted cars (tools/car_assets/shape_fit.py + bake.py, packaged by package_photo_cars.py): one textured mesh
+// per model and paint, at real size, y-up, front to -Z (as fitted). The fleet draws the coarse _lod file (512 px texture); the
+// selected car and the 3D-model view the full one. Paints with no fitted model keep the traced shape.
+let PHOTO = { models: {} };
+async function loadPhotoKits() {
+  try { PHOTO = await j(D + "cars/photo/manifest.json"); } catch { return; }
+  const one = async (f) => { const g = await new GLTFLoader().loadAsync(D + "cars/" + f); let mesh; g.scene.traverse((o) => { if (o.isMesh && !mesh) mesh = o; }); return mesh; };
+  const jobs = [];
+  for (const [model, pm] of Object.entries(PHOTO.models)) {
+    if (!KIT[model]) continue;
+    for (const [code, p] of Object.entries(pm.paints)) jobs.push((async () => {
+      const lod = await one(p.file_lod); const geo = photoGeom(lod);
+      const mat = (m) => { const t = m.material.map; t.anisotropy = 4; return new THREE.MeshBasicMaterial({ map: t, toneMapped: false }); };   // unlit: the photos already carry the studio light
+      const empty = new THREE.BufferGeometry(); empty.setAttribute("position", new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 0, 0, 0, 0], 3));
+      const base = KIT[model];
+      const k = { name: model, dims: base.dims, wheels: [], r: base.r, body: geo, roof: empty, glass: empty, wheel: base.wheel, photo: { code, name: p.name, file: p.file },
+        bodyMat: mat(lod), noWheels: true, hero: null };
+      k.hero = { body: geo, roof: empty, glass: empty, wheel: base.hero.wheel, mat: k.bodyMat };
+      KIT[model + "|" + code] = k;
+      // full-detail mesh + 2048 px texture (~2 MB each): fetched only when a car of this paint is selected or shown
+      // in the 3D-model view, not at start-up (all paints together are ~75 MB)
+      k.loadFull = () => k.fullP ||= one(p.file).then((full) => { k.hero = { ...k.hero, body: photoGeom(full), mat: mat(full) }; k.full = true; })
+        .catch((e) => { k.full = true; console.warn("photo car", p.file, e); });   // on failure keep the fleet mesh, no retry loop
+    })().catch((e) => console.warn("photo car", p.file_lod, e)));
+  }
+  await Promise.all(jobs);
+}
+function photoGeom(mesh) {
+  mesh.updateWorldMatrix(true, false);
+  const g = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld); g.computeBoundingBox();
+  g.translate(0, -g.boundingBox.min.y, 0); g.computeVertexNormals(); return g;
+}
 // Image-to-3D meshes (tools/triposr): one mesh, colour per vertex, already oriented y-up / front -Z / real size
 // by tools/triposr/postprocess.py. Triangles whose colour matches the dominant paint hue become the instanced
 // paint part (stored as a grey shading factor, so instanceColor re-tints it to any paint); the top 8 % of the
@@ -256,24 +288,43 @@ function roofHex(paint, model) { if (!paint || !paint.endsWith("dual-tone")) ret
 
 class Fleet {
   constructor(group) {
-    this.part = {}; this.rec = new Map(); this.moving = new Set(); this.dirty = new Set(); this.hidden = null;
-    for (const [name, k] of Object.entries(KIT)) {
-      const mk = (g, mat, n, colour) => { const im = new THREE.InstancedMesh(g, mat, n); im.count = 0; im.frustumCulled = false;
-        im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); if (colour) im.setColorAt(0, _c.set(0xffffff)); group.add(im); return im; };
-      this.part[name] = { k, n: 0, keys: [], body: mk(k.body, k.paintMat || MAT.paint, CAP, true), roof: mk(k.roof, k.paintMat || MAT.paint, CAP, true),
-        glass: mk(k.glass, k.glassMat || MAT.glass, CAP), wheel: mk(k.wheel, MAT.wheel, CAP * 4) };
-    }
+    this.part = {}; this.rec = new Map(); this.moving = new Set(); this.dirty = new Set(); this.hidden = null; this.group = group;
+    for (const name of Object.keys(KIT)) if (!KIT[name].photo) this.partFor(name);
+  }
+  // one instanced set per kit; photo-textured kits (one per model + paint) are made when first needed and grow
+  partFor(pk) {
+    let P = this.part[pk]; if (P) return P;
+    const k = KIT[pk]; P = this.part[pk] = { k, n: 0, keys: [], cap: 0 };
+    this.build(P, k.photo ? 128 : CAP); return P;
+  }
+  build(P, cap) {
+    const k = P.k, old = P.body ? { body: P.body, roof: P.roof, glass: P.glass, wheel: P.wheel } : null;
+    const mk = (g, mat, n, colour, prev, stride) => { const im = new THREE.InstancedMesh(g, mat, n); im.count = prev ? prev.count : 0; im.frustumCulled = false;
+      im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); if (colour) im.setColorAt(0, _c.set(0xffffff));
+      if (prev) { im.instanceMatrix.array.set(prev.instanceMatrix.array.subarray(0, P.cap * stride * 16));
+        if (colour && prev.instanceColor) im.instanceColor.array.set(prev.instanceColor.array.subarray(0, P.cap * 3));
+        im.visible = prev.visible; this.group.remove(prev); prev.dispose(); }
+      im.userData.mat0 = mat; this.group.add(im); return im; };
+    const pm = k.photo ? k.bodyMat : k.paintMat || MAT.paint;
+    Object.assign(P, { body: mk(k.body, pm, cap, !k.photo, old?.body, 1), roof: mk(k.roof, pm, cap, !k.photo, old?.roof, 1),
+      glass: mk(k.glass, k.glassMat || MAT.glass, cap, false, old?.glass, 1), wheel: mk(k.wheel, MAT.wheel, cap * 4, false, old?.wheel, 4) });
+    P.cap = cap; if (this.fsd) this.setFsd(true);
   }
   model(m) { return KIT[m] ? m : GENERIC; }
+  // kit for a car: the photo-fitted model in that exact paint if there is one, else the traced shape tinted to the paint
+  kitKey(model, colour) { const c = PHOTO.models[model]?.colours?.[colour]; return c && KIT[model + "|" + c] ? model + "|" + c : model; }
   set(key, d) {           // d: {model, x, y, h, colour, info, v, gear, steer}
-    let r = this.rec.get(key);
+    let r = this.rec.get(key), keep = null;
     const model = this.model(d.model ?? r?.model);
-    if (r && r.model !== model) { this.remove(key); r = null; }
+    const pk = this.kitKey(model, d.colour !== undefined ? d.colour : r?.colour);
+    if (r && (r.model !== model || r.pk !== pk)) { keep = r; this.remove(key); r = null; }
     if (!r) {
-      const P = this.part[model]; if (P.n >= CAP) return null;
-      r = { key, model, i: P.n++, x: d.x, y: d.y, h: d.h || 0, roll: 0, pitch: 0, steer: 0, spin: 0, v: 0, gear: "P", info: {},
+      const P = this.partFor(pk);
+      if (P.n >= P.cap) { if (P.k.photo) this.build(P, P.cap * 2); else return null; }
+      r = keep ? Object.assign(keep, { model, pk, i: P.n++ }) :
+          { key, model, pk, i: P.n++, x: d.x, y: d.y, h: d.h || 0, roll: 0, pitch: 0, steer: 0, spin: 0, v: 0, gear: "P", info: {},
             fx: d.x, fy: d.y, fh: d.h || 0, tx: d.x, ty: d.y, th: d.h || 0, t0: 0, dur: 0, last: 0 };
-      P.keys[r.i] = key; this.rec.set(key, r);
+      P.keys[r.i] = key; this.rec.set(key, r); if (keep && keep.dur) this.moving.add(key);
       this.colour(r, d.colour ?? null, d.roof);
       this.write(r);
     } else if (d.colour !== undefined && d.colour !== r.colour) this.colour(r, d.colour, d.roof);
@@ -281,9 +332,10 @@ class Fleet {
     return r;
   }
   colour(r, paint, roofName) {
-    const P = this.part[r.model]; r.colour = paint;
+    const P = this.part[r.pk]; r.colour = paint;
     const hex = r.model === GENERIC && !paint ? "#8a929b" : paintHex(paint, r.model);
     r.hex = hex; r.roofHex = roofHex(paint, r.model);
+    if (P.k.photo) return;                 // the texture is the paint
     P.body.setColorAt(r.i, _c.set(hex)); P.roof.setColorAt(r.i, _c.set(r.roofHex));
     P.body.instanceColor.needsUpdate = P.roof.instanceColor.needsUpdate = true;
   }
@@ -295,7 +347,7 @@ class Fleet {
     r.last = now;
   }
   write(r) {
-    const P = this.part[r.model], i = r.i, a = -r.h * Math.PI / 180;
+    const P = this.part[r.pk], i = r.i, a = -r.h * Math.PI / 180;
     const hide = this.hidden === r.key;
     if (r.roll || r.pitch) {
       _e.set(-r.pitch * Math.PI / 180, a, r.roll * Math.PI / 180); _q.setFromEuler(_e);
@@ -317,19 +369,19 @@ class Fleet {
       W[o + 8] = sA * cb * k; W[o + 9] = -sb * k; W[o + 10] = cA * cb * k; W[o + 11] = 0;
       W[o + 12] = r.x + ca * w[0] + sa * w[2]; W[o + 13] = w[1]; W[o + 14] = -r.y - (-sa * w[0] + ca * w[2]); W[o + 15] = 1;
     });
-    this.dirty.add(r.model);
+    this.dirty.add(r.pk);
   }
   remove(key) {
     const r = this.rec.get(key); if (!r) return;
-    const P = this.part[r.model], last = P.n - 1;
+    const P = this.part[r.pk], last = P.n - 1;
     if (r.i !== last) {        // move the last instance into the hole
       const lk = P.keys[last], lr = this.rec.get(lk);
       for (const m of [P.body, P.roof, P.glass]) m.instanceMatrix.array.copyWithin(r.i * 16, last * 16, last * 16 + 16);
       P.wheel.instanceMatrix.array.copyWithin(r.i * 64, last * 64, last * 64 + 64);
-      for (const m of [P.body, P.roof]) { m.instanceColor.array.copyWithin(r.i * 3, last * 3, last * 3 + 3); m.instanceColor.needsUpdate = true; }
+      for (const m of [P.body, P.roof]) if (m.instanceColor) { m.instanceColor.array.copyWithin(r.i * 3, last * 3, last * 3 + 3); m.instanceColor.needsUpdate = true; }
       lr.i = r.i; P.keys[r.i] = lk;
     }
-    P.n--; P.keys.length = P.n; this.rec.delete(key); this.moving.delete(key); this.dirty.add(r.model);
+    P.n--; P.keys.length = P.n; this.rec.delete(key); this.moving.delete(key); this.dirty.add(r.pk);
   }
   clear() { for (const P of Object.values(this.part)) P.n = 0, P.keys = []; this.rec.clear(); this.moving.clear(); Object.keys(this.part).forEach((m) => this.dirty.add(m)); }
   flush(wheelsOn) {
@@ -343,9 +395,10 @@ class Fleet {
   }
   get count() { return this.rec.size; }
   setFsd(on) {
+    this.fsd = on;
     for (const P of Object.values(this.part)) for (const im of [P.body, P.roof]) {
-      if (on && !im.userData.ic) { im.userData.ic = im.instanceColor; im.instanceColor = null; im.material = MAT.fsd; }
-      else if (!on && im.userData.ic) { im.instanceColor = im.userData.ic; im.userData.ic = null; im.material = MAT.paint; im.instanceColor.needsUpdate = true; }
+      if (on && im.material !== MAT.fsd) { im.userData.ic = im.instanceColor; im.instanceColor = null; im.material = MAT.fsd; }
+      else if (!on && im.material === MAT.fsd) { im.instanceColor = im.userData.ic; im.userData.ic = null; im.material = im.userData.mat0; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
     }
   }
 }
@@ -380,8 +433,9 @@ scene.add(hero.group);
 function buildHero(r) {
   hero.group.clear(); hero.key = r?.key || null; hero.model = r?.model || null;
   if (!r) { fleet && (fleet.hidden = null); return; }
-  const k = KIT[r.model];
-  const body = new THREE.Mesh(k.hero.body, new THREE.MeshStandardMaterial({ color: r.hex, vertexColors: !!k.paintMat, roughness: 0.3, metalness: 0.1, envMapIntensity: 0.45 }));
+  const k = KIT[r.pk] || KIT[r.model];
+  if (k?.photo && !k.full) k.loadFull().then(() => { if (hero.key === r.key) buildHero(fleet.rec.get(r.key) || r); });
+  const body = new THREE.Mesh(k.hero.body, k.photo ? k.hero.mat : new THREE.MeshStandardMaterial({ color: r.hex, vertexColors: !!k.paintMat, roughness: 0.3, metalness: 0.1, envMapIntensity: 0.45 }));
   const roof = new THREE.Mesh(k.hero.roof, new THREE.MeshStandardMaterial({ color: r.roofHex, vertexColors: !!k.paintMat, roughness: 0.3, metalness: 0.1, envMapIntensity: 0.45 }));
   const glass = new THREE.Mesh(k.hero.glass, k.glassMat || MAT.glass);
   const chassis = new THREE.Group(); chassis.add(body, roof, glass);
@@ -436,6 +490,7 @@ async function loadScene() {
   camera.position.copy(V(cx - 250, cy - 420, 380)); controls.target.copy(V(cx, cy, 0)); controls.update();
   buildKit();
   await loadGlbKits();
+  await loadPhotoKits();
   fleet = new Fleet(G.cars); trucks = new Trucks(G.cars);
 }
 function shapeFrom(outer, holes) {
@@ -933,14 +988,28 @@ function setFsd(on) {
   G.laneLines.material.color.set(on ? 0x5ab8ff : 0x7fd3ff); G.laneLines.material.opacity = on ? 1 : 0.7;
   G.slots.visible = on ? true : layerOn("slots");
 }
+function photoNote(name, k) {
+  const pm = PHOTO.models[name] || {}, f = pm.score_iou || {}, pc = (x) => x == null ? NC : (x * 100).toFixed(1) + " %";
+  const e = pm.iou_err == null ? "" : ` ±${(pm.iou_err * 100).toFixed(1)} %`;
+  const pp = pm.paints?.[k.photo.code] || {};
+  return `Paint shown: <b>${esc(k.photo.name)}</b> (${esc(k.photo.code)}). Shape and cameras fitted to the Renault India configurator renders,
+    texture projected from them. Outline overlap with the renders: side ${pc(f.side)}, front 3/4 ${pc(f.front34)}, rear 3/4 ${pc(f.rear34)}${e}
+    (error = gap between two independent renderers). Outline × colour match ${pc(pm.photo_match)}${e} on the reference paint;
+    this paint ${pp.derived ? "not scored: " + esc(pp.derived) : pc(pp.score?.overall) + e + " against its own renders"}.
+    Faces no render sees (underside, far side) are mirrored or door paint.
+    ${pm.missing?.length ? "No fitted model yet for " + pm.missing.map(esc).join(", ") + ": those cars use the traced shape in the catalogue paint." : ""}`;
+}
 function showModel() {
   const r = selKey && fleet.rec.get(selKey);
   const name = r && r.model !== GENERIC ? r.model : $("#rModel").value;
-  const k = KIT[name], m = catalog.models.find((x) => x.model === name);
+  // the selected car's own kit; otherwise the model's first photo-fitted paint
+  const firstPhoto = Object.keys(KIT).find((q) => q.startsWith(name + "|"));
+  const k = r && r.model === name ? KIT[r.pk] : KIT[firstPhoto] || KIT[name], m = catalog.models.find((x) => x.model === name);
+  if (k?.photo && !k.full) k.loadFull().then(() => showModel());
   modelView.scene.children.filter((c) => c.userData.car).forEach((c) => modelView.scene.remove(c));
   const grp = new THREE.Group(); grp.userData.car = true;
   const paint = r?.hex || "#b8bcc1", roof = r?.roofHex || paint;
-  grp.add(new THREE.Mesh(k.hero.body, new THREE.MeshStandardMaterial({ color: paint, vertexColors: !!k.paintMat, roughness: 0.3, metalness: 0.1, envMapIntensity: 0.45 })),
+  grp.add(new THREE.Mesh(k.hero.body, k.photo ? k.hero.mat : new THREE.MeshStandardMaterial({ color: paint, vertexColors: !!k.paintMat, roughness: 0.3, metalness: 0.1, envMapIntensity: 0.45 })),
           new THREE.Mesh(k.hero.roof, new THREE.MeshStandardMaterial({ color: roof, vertexColors: !!k.paintMat, roughness: 0.3, metalness: 0.1, envMapIntensity: 0.45 })), new THREE.Mesh(k.hero.glass, k.glassMat || MAT.glass));
   for (const w of k.wheels) { const mm = new THREE.Mesh(k.hero.wheel, MAT.wheel); mm.position.set(...w); grp.add(mm); }
   modelView.scene.add(grp); modelView.name = name; modelView.grp = grp;
@@ -952,7 +1021,7 @@ function showModel() {
     <div class="kv"><span>Length</span><span>${m.length_mm} mm</span><span>Width</span><span>${m.width_mm} mm</span><span>Height</span><span>${m.height_mm} mm</span>
     <span>Wheelbase</span><span>${m.wheelbase_mm} mm</span><span>Turning circle</span><span>${name === "Duster" ? "10.86 m" : NC}</span>
     <span>Variants</span><span>${nv}</span><span>Colours</span><span>${nc}</span><span>Slot class</span><span>${catalog.slot_class[name]}</span></div>
-    <div class="muted small" style="margin-top:6px">${k.real ? `Model file ${esc(k.real.source)}, scaled to the length above; width ${k.real.w_err_mm >= 0 ? "+" : ""}${k.real.w_err_mm} mm, height ${k.real.h_err_mm >= 0 ? "+" : ""}${k.real.h_err_mm} mm vs data. Licence: ${esc(k.real.license)}` : (cars.models[name]?.plan?.traced ? "Side profile (roof, hood, glass line, axle positions) traced from the Renault India configurator render; sized to these dimensions (±20 mm). " : "Simplified parametric shape built from these dimensions (±20 mm). ") + "Paint colours sampled from the configurator. A real .glb in assets/cars/source/" + esc(name) + "/ replaces the shape."}</div>`;
+    <div class="muted small" style="margin-top:6px">${k.photo ? photoNote(name, k) : k.real ? `Model file ${esc(k.real.source)}, scaled to the length above; width ${k.real.w_err_mm >= 0 ? "+" : ""}${k.real.w_err_mm} mm, height ${k.real.h_err_mm >= 0 ? "+" : ""}${k.real.h_err_mm} mm vs data. Licence: ${esc(k.real.license)}` : (cars.models[name]?.plan?.traced ? "Side profile (roof, hood, glass line, axle positions) traced from the Renault India configurator render; sized to these dimensions (±20 mm). " : "Simplified parametric shape built from these dimensions (±20 mm). ") + "Paint colours sampled from the configurator. A real .glb in assets/cars/source/" + esc(name) + "/ replaces the shape."}</div>`;
 }
 const _fw = new THREE.Vector3(), _cp = new THREE.Vector3(), _lk = new THREE.Vector3();
 function updateCamera(dt) {

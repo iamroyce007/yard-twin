@@ -98,12 +98,18 @@ def run(model: str, spec: dict):
     for code, name in paints.items():
         f = out / f"paint_{code}_side.jpg"
         f34 = out / f"paint_{code}_34.jpg"
+        frear = out / f"paint_{code}_rear34.jpg"
+        if f.exists() and not frear.exists():
+            try:
+                frear.write_bytes(get(frames(spec["base"].replace("{PAINT}", code))[1])); time.sleep(0.3)
+            except Exception as e:
+                print(f"  {model} {code} rear: {e}")
         if not f.exists():
             try:
                 fr = frames(spec["base"].replace("{PAINT}", code))
             except Exception as e:                                   # invalid combination for this trim
                 print(f"  {model} {code} {name}: {e}"); continue
-            f.write_bytes(get(fr[si])); f34.write_bytes(get(fr[0])); time.sleep(0.3)
+            f.write_bytes(get(fr[si])); f34.write_bytes(get(fr[0])); frear.write_bytes(get(fr[1])); time.sleep(0.3)
         side_hex, roof, px = sample_paint(f)
         hx = swatch_hex(spec, code, out)
         res[code] = dict(name=name, hex=hx, side_hex=side_hex, roof_hex=roof, side_px=px)

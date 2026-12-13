@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Car model candidates</title>
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+               "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/" } }
+</script>
+<style>
+  body { margin: 0; background: #0b0f14; color: #e6ebf1; font: 14px Inter, Segoe UI, sans-serif; }
+  h1 { font-size: 16px; margin: 12px 16px; } .grid { display: grid; grid-template-columns: 1fr; gap: 10px; padding: 0 12px 12px; }
+  .cell { background: #121820; border: 1px solid #222c38; border-radius: 10px; overflow: hidden; }
+  .cell h2 { font-size: 14px; margin: 8px 10px; } .row { display: grid; grid-template-columns: 1fr 1fr; }
+  canvas { width: 100%; height: var(--h, 340px); display: block; background: #e9edf1; } img { width: 100%; height: var(--h, 340px); object-fit: contain; background: #fff; }
+  .note { color: #8b96a3; font-size: 12px; margin: 6px 10px 10px; }
+</style></head>
+<body style="--h:340px">
+<h1 id="title">Car model candidates</h1>
+<div class="grid" id="grid"></div>
+<script type="module">
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+const q = new URLSearchParams(location.search), iter = q.get("iter") || "1";
+if (q.get("h")) document.body.style.setProperty("--h", q.get("h") + "px");
+if (q.get("compact")) document.head.insertAdjacentHTML("beforeend", "<style>.note{display:none}</style>");
+const models = (q.get("models") || "Duster,Kiger,Kwid,Triber").split(",");
+// ?view=front|rear|side freezes the camera at the matching configurator angle
+const VIEW = { front: [2.30, "_34"], rear: [0.80, "_rear34"], side: [1.5708, "_side"] }[q.get("view")] || null;
+const REF = { Duster: "TENBW", Kwid: "TEB76", Kiger: "TERCA", Triber: "TECNZ" };
+document.getElementById("title").textContent = `Car model candidates: iteration ${iter} (left: candidate, right: Renault configurator render)`;
+const notes = await fetch(`/3d/data/cars/candidates/iter${iter}/notes.json`).then((r) => r.ok ? r.json() : {}).catch(() => ({}));
+const views = [];
+// ?paints=1 lists every configurator paint of each model (files <Model>_<CODE>.glb from tools/car_assets/bake.py --paints)
+const entries = [];
+for (const m of models) {
+  if (q.get("paints")) {
+    const pj = await fetch(`/3d/data/cars/reference/${m}/paints.json`).then((r) => r.json());
+    for (const [code, p] of Object.entries(pj)) if (!code.startsWith("_")) entries.push({ m, code, file: `${m}_${code}`, label: `${m} · ${p.name}` });
+  } else entries.push({ m, code: REF[m], file: m, label: m });
+}
+// baked textures already carry Renault's studio lighting: show them unlit unless ?lit=1
+const unlit = !q.get("lit");
+for (const { m, code, file, label } of entries) {
+  const cell = document.createElement("div"); cell.className = "cell";
+  cell.innerHTML = `<h2>${label}</h2><div class="row"><canvas></canvas><img src="/3d/data/cars/reference/${m}/paint_${code}${VIEW ? VIEW[1] : "_34"}.jpg"></div><div class="note">${notes[m] ? JSON.stringify(notes[m].fit_iou || notes[m]) : ""}</div>`;
+  document.getElementById("grid").appendChild(cell);
+  const canvas = cell.querySelector("canvas");
+  const r = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+  r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.toneMapping = THREE.ACESFilmicToneMapping; r.outputColorSpace = THREE.SRGBColorSpace;
+  const sc = new THREE.Scene(); sc.background = new THREE.Color(0xe9edf1);
+  sc.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
+  sc.add(new THREE.HemisphereLight(0xffffff, 0x8a8f96, 1.2)); const d = new THREE.DirectionalLight(0xffffff, 1.6); d.position.set(4, 8, 5); sc.add(d);
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(4, 48), new THREE.MeshStandardMaterial({ color: 0xd5dbe1, roughness: 1 })); ground.rotation.x = -Math.PI / 2; sc.add(ground);
+  const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
+  new GLTFLoader().load(`/3d/data/cars/candidates/iter${iter}/${file}.glb?${Date.now()}`, (g) => {
+    if (unlit) g.scene.traverse((o) => { if (o.isMesh) o.material = new THREE.MeshBasicMaterial({ map: o.material.map }); });
+    sc.add(g.scene);
+  }, undefined, () => { cell.querySelector(".note").textContent = "not generated"; });
+  views.push({ r, sc, cam, canvas });
+}
+let a = VIEW ? VIEW[0] : 0.6;
+(function loop() {
+  if (!VIEW) a += 0.006;
+  for (const v of views) {
+    const w = v.canvas.clientWidth, h = v.canvas.clientHeight;
+    if (v.canvas.width !== Math.round(w * v.r.getPixelRatio())) v.r.setSize(w, h, false);
+    v.cam.aspect = w / h; v.cam.updateProjectionMatrix();
+    const R = 7.5 / Math.min(1, v.cam.aspect * 0.9); v.cam.position.set(Math.sin(a) * R, 2.4, Math.cos(a) * R); v.cam.lookAt(0, 0.7, 0);
+    v.r.render(v.sc, v.cam);
+  }
+  window.__angle = a; requestAnimationFrame(loop);
+})();
+window.setAngle = (x) => { a = x; };
+</script>
+</body></html>

@@ -7,9 +7,7 @@
   "side_px": [
    1001,
    470
-  ],
-  "hex_cal": "#3f95b0",
-  "exposure_gain": 0.813
+  ]
  },
  "TEKAD": {
   "name": "shadow grey",
@@ -19,9 +17,7 @@
   "side_px": [
    1001,
    470
-  ],
-  "hex_cal": "#6e6e6e",
-  "exposure_gain": 0.813
+  ]
  },
  "TEK23": {
   "name": "moonlight silver",
@@ -31,9 +27,7 @@
   "side_px": [
    1001,
    470
-  ],
-  "hex_cal": "#b7b6b4",
-  "exposure_gain": 0.813
+  ]
  },
  "TECNZ": {
   "name": "amber terracotta",
@@ -43,9 +37,7 @@
   "side_px": [
    1001,
    470
-  ],
-  "hex_cal": "#9b553f",
-  "exposure_gain": 0.813
+  ]
  },
  "OVC61": {
   "name": "stealth black",
@@ -55,9 +47,7 @@
   "side_px": [
    1001,
    470
-  ],
-  "hex_cal": "#3e3e3e",
-  "exposure_gain": 0.813
+  ]
  },
  "OD34": {
   "name": "ice cool white",
@@ -67,9 +57,7 @@
   "side_px": [
    1001,
    470
-  ],
-  "hex_cal": "#d0d0d0",
-  "exposure_gain": 0.813
+  ]
  },
  "BIYZL": {
   "name": "amber terracotta with mystery black roof",
@@ -79,9 +67,7 @@
   "side_px": [
    1001,
    470
-  ],
-  "hex_cal": "#4d473e",
-  "exposure_gain": 0.813
+  ]
  },
  "BIYZK": {
   "name": "shadow grey with mystery black roof",
@@ -91,9 +77,7 @@
   "side_px": [
    1001,
    470
-  ],
-  "hex_cal": "#4a4a4a",
-  "exposure_gain": 0.813
+  ]
  },
  "BIXNY": {
   "name": "ice cool white with mystery black roof",
@@ -103,9 +87,7 @@
   "side_px": [
    1001,
    470
-  ],
-  "hex_cal": "#4d4d4d",
-  "exposure_gain": 0.813
+  ]
  },
  "_side_view": "view_3.jpg"
 }

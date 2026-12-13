@@ -151,6 +151,12 @@ sim:                       # synthetic data + simulation (Phase 3-5); ASSUMPTION
   accel: 60                # real-time mode: simulated seconds per wall second
   p_wrong_slot: 0.004     # chance a driver parks in a neighbouring slot (exercises wrong-slot alerts)
 
+manual_loading:            # trucks whose VINs the user types in (web/loading.html, POST /loading/plan)
+  trucks: 7
+  cars_per_truck: 7
+  auto_substitute: true     # an unusable entered VIN is replaced by the best free car of the same spec
+  fifo_window_h: 24         # cars built within this many hours of the oldest count as equally old -> nearest wins
+
 allocation:                # score = w1*dist_to_obl*(1-demand) + w2*FIFO_block + w3*zone_mix + w4*travel_from_entry (all 0..1)
   w1: 1.0
   w2: 2.0

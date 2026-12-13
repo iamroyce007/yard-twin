@@ -36,6 +36,8 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 
 from engines import kpis as K
+from engines import loading as LD
+from engines import manual as MAN
 from engines import pick as P
 from engines import routing as R
 from engines.baseline import Baseline, Optimised
@@ -444,6 +446,174 @@ def truck_checkout(truck_id: str):
                 st.v_reserved_for.pop(v)
                 released += 1
     return dict(truck_id=truck_id, status=(t or {}).get("status", "OUT"), shipped=released, tat_s=(t or {}).get("tat_s"))
+
+
+# ------------------------------------------------------------ manual truck loading (user-entered VINs)
+def _ml_limits():
+    m = config().get("manual_loading", {})
+    return int(m.get("trucks", 7)), int(m.get("cars_per_truck", 7))
+
+
+def _ml_opts():
+    m = config().get("manual_loading", {})
+    return dict(auto_substitute=bool(m.get("auto_substitute", True)),
+                fifo_window_h=float(m.get("fifo_window_h", LD.FIFO_WINDOW_H)))
+
+
+@app.get("/loading")
+def loading_page():
+    return FileResponse(WEB / "loading.html")
+
+
+@app.get("/vins/parked")
+def vins_parked(q: str = "", model: str | None = None, limit: int = 30):
+    """Parked, unpromised VINs (for typing help): VIN, model, variant, colour, slot, days in yard."""
+    lv = live()
+    st = lv.sim.st
+    q = q.strip().upper()
+    spec = MAN.spec_of(st)
+    now = lv.sim.env.now
+    out = []
+    with lv.lock:
+        for vin, v in st.vidx.items():
+            if st.v_status[v] != V_PARKED or v in st.v_reserved_for or (q and q not in vin):
+                continue
+            m, var, col = spec(v)
+            if model and m != model:
+                continue
+            out.append(dict(vin=vin, model=m, variant=var, colour=col, slot_id=st.yard.slot_ids[int(st.v_slot[v])],
+                            days_in_yard=round((now - float(st.v_entry[v])) / 86400, 1)))
+            if len(out) >= limit:
+                break
+    return out
+
+
+@app.get("/loading/vin/{vin}")
+def loading_vin(vin: str):
+    lv = live()
+    with lv.lock:
+        return MAN.describe(lv.sim.st, vin, lv.sim.env.now, lv.tracking.vehicles) | {"vidx": None}
+
+
+@app.get("/loading/example")
+def loading_example():
+    """A ready-made 7 x 7 example: the oldest parked cars, grouped by model."""
+    lv = live()
+    st = lv.sim.st
+    nt, nc = _ml_limits()
+    spec = MAN.spec_of(st)
+    with lv.lock:
+        cand = sorted((float(st.v_entry[v]), vin, v) for vin, v in st.vidx.items()
+                      if st.v_status[v] == V_PARKED and v not in st.v_reserved_for)
+    by_model: dict = {}
+    for c in cand:                                       # oldest first within each model
+        by_model.setdefault(spec(c[2])[0], []).append(c[1])
+    models = sorted(by_model)
+    mix, k = [], 0
+    while len(mix) < nt * nc and any(by_model.values()):   # round-robin over models
+        q = by_model[models[k % len(models)]]
+        if q:
+            mix.append(q.pop(0))
+        k += 1
+    return [dict(truck_id=f"T{k + 1}", vins=mix[k * nc:(k + 1) * nc]) for k in range(nt)]
+
+
+@app.post("/loading/plan")
+def loading_plan(body: dict = Body(...)):
+    lv = live()
+    nt, nc = _ml_limits()
+    try:
+        with lv.lock:
+            return MAN.plan(lv.sim.st, body.get("trucks") or [], lv.sim.c, lv.sim.env.now,
+                            lv.tracking.vehicles, nt, nc, **_ml_opts()) | {"limits": dict(trucks=nt, cars_per_truck=nc)}
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/loading/dispatch")
+def loading_dispatch(body: dict = Body(...)):
+    """Plan, promise the VINs to their trucks and send the trucks into the running twin."""
+    lv = live()
+    s = lv.sim
+    nt, nc = _ml_limits()
+    try:
+        with lv.lock:
+            res = MAN.plan(s.st, body.get("trucks") or [], s.c, s.env.now, lv.tracking.vehicles, nt, nc, **_ml_opts())
+            sent = []
+            for t in res["trucks"]:
+                good = [c["vin"] for c in sorted((c for c in t["cars"] if c["ok"]), key=lambda c: c["load_seq"])]
+                if not good:
+                    continue
+                tid = f"{t['truck_id']}-{uuid.uuid4().hex[:4].upper()}" if t["truck_id"] in lv.tracking.trucks else t["truck_id"]
+                vidx = [s.st.vidx[v] for v in good]
+                for v in vidx:
+                    s.st.v_reserved_for[v] = tid
+                if lv.started:
+                    s.fixed[tid] = vidx
+                    s.orders[tid] = []
+                    s.env.process(s.truck(dict(truck_id=tid, carrier="manual", capacity=nc, truck_in_ts=s.iso(s.env.now))))
+                sent.append(tid)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return res | {"dispatched": sent, "live": bool(lv.started)}
+
+
+@app.post("/loading/defect")
+def loading_defect(body: dict = Body(...)):
+    """Report a defect on a VIN: the car is held (never picked) and, if it was promised to a truck, the best
+    free car of the same model+variant+colour (oldest production, nearest to that truck's bay) takes its place.
+    Body: {"vin": "...", "defect": "scratch on rear door"}."""
+    lv = live()
+    s = lv.sim
+    vin = (body.get("vin") or "").strip().upper()
+    defect = (body.get("defect") or "").strip() or "defect reported"
+    with lv.lock:
+        v = s.st.vidx.get(vin)
+        if v is None:
+            raise HTTPException(404, f"VIN {vin} not in the yard")
+        if v in s.st.v_defect:
+            raise HTTPException(409, f"VIN {vin} is already reported defective")
+        tid = s.st.v_reserved_for.get(v)
+        bay = None
+        res = LD.report_defect(s.st, vin, defect, s.env.now, bay, **{"window_h": _ml_opts()["fifo_window_h"]})
+        rep = res.get("replacement")
+        # a dispatched truck that has not started picking yet gets the replacement in its fixed VIN list
+        if tid and tid in s.fixed:
+            lst = s.fixed[tid]
+            if v in lst:
+                if s.st.v_status[v] == V_PARKED and rep:
+                    lst[lst.index(v)] = rep["vidx"]
+                    res["truck_list_updated"] = True
+                else:
+                    res["truck_list_updated"] = False
+                    res["note"] = "car already picked: unload it at the bay; the replacement is promised to the truck"
+        if rep:
+            rep.pop("vidx", None)
+        s.emit("DEFECT", vin=vin, xy=None, defect=defect, truck_id=tid,
+               replacement=(rep or {}).get("vin"))
+    return res
+
+
+@app.post("/loading/defect/clear")
+def loading_defect_clear(body: dict = Body(...)):
+    lv = live()
+    with lv.lock:
+        try:
+            return LD.clear_defect(lv.sim.st, body.get("vin") or "")
+        except KeyError as e:
+            raise HTTPException(404, str(e))
+
+
+@app.get("/loading/defects")
+def loading_defects():
+    lv = live()
+    st = lv.sim.st
+    spec = MAN.spec_of(st)
+    with lv.lock:
+        return [dict(vin=st.vin[v], model=spec(v)[0], variant=spec(v)[1], colour=spec(v)[2],
+                     slot_id=st.yard.slot_ids[int(st.v_slot[v])] if st.v_slot[v] >= 0 else None,
+                     **{k: d[k] for k in ("defect", "truck_id")}, reported=lv.sim.iso(d["reported_ts"]))
+                for v, d in st.v_defect.items()]
 
 
 @app.get("/kpis")

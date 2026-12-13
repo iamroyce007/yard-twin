@@ -9,6 +9,24 @@
    "TEB53": "river blue",
    "TEDQT": "mountain jade green",
    "TENBW": "sunset red"
+  },
+  "extra_paints": {
+   "BIXCC": {
+    "name": "pearl white with mystery black roof",
+    "configuration_file": "data/3d/cars/reference/Duster/config_BIXCC.txt"
+   },
+   "BIXEF": {
+    "name": "sunset red with mystery black roof",
+    "configuration_file": "data/3d/cars/reference/Duster/config_BIXEF.txt"
+   },
+   "BIYZZ": {
+    "name": "mountain jade green with mystery black roof",
+    "configuration_file": "data/3d/cars/reference/Duster/config_BIYZZ.txt"
+   },
+   "BIYWR": {
+    "name": "river blue with mystery black roof",
+    "configuration_file": "data/3d/cars/reference/Duster/config_BIYWR.txt"
+   }
   }
  },
  "Kiger": {
@@ -51,6 +69,24 @@
    "TEK23": "Moonlight Silver",
    "TED18": "Outback Bronze",
    "TEB76": "Fiery Red"
+  },
+  "extra_paints": {
+   "BIYXB": {
+    "name": "Ice Cool White with black roof",
+    "configuration_file": "data/3d/cars/reference/Kwid/config_BIYXB.txt"
+   },
+   "BIYWP": {
+    "name": "Fiery Red with black roof",
+    "configuration_file": "data/3d/cars/reference/Kwid/config_BIYWP.txt"
+   },
+   "BIXYR": {
+    "name": "Moonlight Silver with black roof",
+    "configuration_file": "data/3d/cars/reference/Kwid/config_BIXYR.txt"
+   },
+   "BIYXD": {
+    "name": "Zanskar Blue with black roof",
+    "configuration_file": "data/3d/cars/reference/Kwid/config_BIYXD.txt"
+   }
   }
  }
 }

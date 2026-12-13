@@ -28,7 +28,8 @@ class PickLine:
 
 
 def _available(st: YardState, mvc: int) -> list[int]:
-    return [v for _, v in st.parked.get(mvc, []) if st.v_status[v] == V_PARKED and v not in st.v_reserved_for]
+    return [v for _, v in st.parked.get(mvc, []) if st.v_status[v] == V_PARKED and v not in st.v_reserved_for
+            and v not in st.v_defect]
 
 
 def select(st: YardState, lines: list[dict]) -> list[PickLine]:

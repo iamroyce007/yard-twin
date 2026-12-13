@@ -50,6 +50,8 @@ class YardState:
         self.v_mv = np.zeros(0, np.int64)
         self.v_mvc = np.zeros(0, np.int64)
         self.v_reserved_for = {}                         # vidx -> truck id
+        self.v_prod = np.zeros(0)                        # production timestamp (s), from the VIN record
+        self.v_defect = {}                               # vidx -> {defect, reported_ts, truck_id}: held, never picked
         self.mv_codes: dict[tuple, int] = {}
         self.mvc_codes: dict[tuple, int] = {}
         self.parked: dict[int, list] = defaultdict(list)  # mvc code -> sorted [(entry_ts, vidx)]
@@ -91,7 +93,8 @@ class YardState:
             table[key] = len(table)
         return table[key]
 
-    def add_vehicle(self, vin: str, model: str, variant: str, colour: str, body: str, entry_ts: float) -> int:
+    def add_vehicle(self, vin: str, model: str, variant: str, colour: str, body: str, entry_ts: float,
+                    prod_ts: float | None = None) -> int:
         i = len(self.vin)
         self.vin.append(vin)
         self.vidx[vin] = i
@@ -110,7 +113,9 @@ class YardState:
             self.v_slot = np.resize(self.v_slot, n)
             self.v_mv = np.resize(self.v_mv, n)
             self.v_mvc = np.resize(self.v_mvc, n)
+            self.v_prod = np.resize(self.v_prod, n)
         self.v_entry[i] = entry_ts
+        self.v_prod[i] = entry_ts if prod_ts is None else prod_ts       # unknown production time -> yard entry
         self.v_status[i] = V_ARRIVED
         self.v_slot[i] = -1
         self.v_mv[i] = mv

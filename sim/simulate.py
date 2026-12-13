@@ -27,6 +27,7 @@ import numpy as np
 import simpy
 
 from engines import kpis, pick, routing
+from engines.pick import PickLine
 from engines.baseline import Baseline, Optimised
 from engines.state import V_LOADED, V_PARKED, V_SHIPPED, YardState
 from twin.geo import DATA, ROOT, config, heading_from_vec, utm_to_ll
@@ -39,6 +40,17 @@ OUT = DATA / "sim"
 
 def _ts(s: str) -> datetime:
     return datetime.fromisoformat(s)
+
+
+def manual_picks(st, vidx: list[int]):
+    inv = {code: key for key, code in st.mvc_codes.items()}
+    out = []
+    for seq, v in enumerate(vidx, 1):
+        if st.v_status[v] != V_PARKED:
+            continue
+        m, var, col = inv.get(int(st.v_mvc[v]), ("?", "?", "?"))
+        out.append(PickLine(seq, m, var, col, 1, seq, [v]))
+    return out
 
 
 class Sim:
@@ -83,6 +95,7 @@ class Sim:
                         tot += q
                 orders[t["truck_id"]] = keep
         self.orders = orders
+        self.fixed: dict[str, list[int]] = {}           # truck id -> exact vehicle indices (manual loading)
         # order book -> per model-variant-colour unit due times (truck arrival), for FIFO ship-time positioning
         units = defaultdict(list)
         t_in = {t["truck_id"]: self.sec(t["truck_in_ts"]) for t in self.truck_rows}
@@ -190,7 +203,8 @@ class Sim:
                 rows = [rows[i] for i in idx]
         dropped = 0
         for r in rows:
-            v = self.st.add_vehicle(r["vin"], r["model"], r["variant"], r["colour"], r["body_type"], self.sec(r["vds_entry_ts"]))
+            v = self.st.add_vehicle(r["vin"], r["model"], r["variant"], r["colour"], r["body_type"], self.sec(r["vds_entry_ts"]),
+                                    self.sec(r["production_ts"]) if r.get("production_ts") else None)
             self.st.now = self.env.now
             a = self.policy.allocate(self.st, v)
             if a.slot is None:
@@ -206,7 +220,8 @@ class Sim:
         Returns (v, allocation | None, ms)."""
         st, y = self.st, self.yard
         if v is None:
-            v = st.add_vehicle(r["vin"], r["model"], r["variant"], r["colour"], r["body_type"], self.env.now)
+            v = st.add_vehicle(r["vin"], r["model"], r["variant"], r["colour"], r["body_type"], self.env.now,
+                               self.sec(r["production_ts"]) if r.get("production_ts") else None)
             from twin.db import roof_colour
             self.emit("VDS_ENTRY", vin=r["vin"], xy=y.points[y.entry], model=r["model"], variant=r["variant"],
                       colour=r["colour"], body_type=r["body_type"], roof_colour=roof_colour(r["model"], r["colour"]))
@@ -298,7 +313,8 @@ class Sim:
             yield env.timeout(t - env.now)
         tid = row["truck_id"]
         lines = self.orders.get(tid, [])
-        rec = dict(truck_id=tid, capacity=int(row["capacity"]), ordered=sum(l["qty"] for l in lines), t_in=env.now)
+        ordered = len(self.fixed[tid]) if tid in self.fixed else sum(l["qty"] for l in lines)
+        rec = dict(truck_id=tid, capacity=int(row["capacity"]), ordered=ordered, t_in=env.now, manual=tid in self.fixed)
         gate = y.exit
         self.emit("TRUCK_IN", vin=None, xy=y.points[gate], truck_id=tid, carrier=row["carrier"], capacity=rec["capacity"])
         while not any(n > 0 for n in self.free_pos.values()):
@@ -307,7 +323,15 @@ class Sim:
             yield ev
         free = [b for b, n in self.free_pos.items() if n > 0]
         n_dr = max(1, min(c["max_drivers_per_truck"], rec["ordered"]))
-        bay, picks = self.policy.choose_bay(st, lines, free, n_dr, c)
+        if tid in self.fixed:                            # manual loading: the user's VINs, in the user's order
+            picks = manual_picks(st, self.fixed[tid])
+
+            def makespan(b):
+                js = routing.make_jobs(st, picks, y.bay_index(b), c)
+                return routing.schedule(js, routing.lpt(js, max(1, min(n_dr, len(js)))))["makespan"]
+            bay = min(free, key=makespan)
+        else:
+            bay, picks = self.policy.choose_bay(st, lines, free, n_dr, c)
         self.free_pos[bay] -= 1
         rec.update(t_bay=env.now, bay=bay)
         vins = [v for pl in picks for v in pl.vins]
