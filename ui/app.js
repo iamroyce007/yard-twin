@@ -247,12 +247,13 @@ async function onSlotClick(i, e) {
   if (editor.on) return;
   const d = await GET(`/ops/slots/${encodeURIComponent(id)}`);
   const html = `<b>${esc(id)}</b> · ${esc(d.zone_id)} · ${esc(d.slot_type)}${d.category ? " · " + esc(d.category) : ""}<br>
-    ${d.occupant ? `car <a href="#" data-vin="${esc(d.occupant)}">${esc(d.occupant)}</a>` : d.reserved_for ? `reserved for ${esc(d.reserved_for)}` : "free"}
+    ${d.occupant ? `car <a href="#" data-vin="${esc(d.occupant)}" class="mono">${esc(d.occupant)}</a> <button data-copy="${esc(d.occupant)}" title="Copy the VIN">📋</button>` : d.reserved_for ? `reserved for ${esc(d.reserved_for)}` : "free"}
     ${d.closed ? '<br><b class="bad">closed</b> ' + d.closures.map((c) => esc(c.id)).join(", ") : ""}${d.cut_off ? '<br><b class="warn">no route under current closures</b>' : ""}
     ${!d.base_usable ? '<br><span class="muted">not usable (unreachable / overlap)</span>' : ""}
     <br>${d.dist_to_obl_m ?? "—"} m to the bays<br>
     ${d.occupant && B.sel ? `<button data-act="truck" class="primary">＋ Add to ${esc(B.sel)}</button>` : ""}
     <button data-act="close">Close slot…</button><button data-act="sel">Select</button><button data-act="zone">Zone ${esc(d.zone_id)}</button>`;
+  if (d.occupant) selectCar({ vin: d.occupant, slot_id: id });
   const pop = L.popup().setLatLng(e.latlng).setContent(html).openOn(map);
   const el = pop.getElement();
   el.querySelector("[data-vin]")?.addEventListener("click", (ev) => { ev.preventDefault(); showTab("vehicles"); showVehicle(d.occupant); });
@@ -617,15 +618,16 @@ async function searchVehicles(ev) {
   q.set("limit", "200");
   const d = await GET("/ops/vehicles?" + q);
   $("#vFacets").textContent = `${d.total} vehicles · ` + Object.entries(d.facets.model || {}).map(([k, v]) => `${k} ${v}`).join(" · ");
-  put("#vResults", table([["VIN", "vin"], ["Model", (r) => `${esc(r.model)} <span class=muted>${esc(r.variant)}</span>`], ["Colour", "colour"], ["Status", "status"], ["Slot", "slot_id"], ["Days", "age_days"]], d.vehicles, (r) => showVehicle(r.vin)));
+  put("#vResults", table([["VIN", (r) => `<span class="mono">${esc(r.vin)}</span> <button data-copy="${esc(r.vin)}" title="Copy">📋</button>`], ["Model", (r) => `${esc(r.model)} <span class=muted>${esc(r.variant)}</span>`], ["Colour", "colour"], ["Status", "status"], ["Slot", "slot_id"], ["Days", "age_days"]], d.vehicles, (r) => showVehicle(r.vin)));
 }
 async function showVehicle(vin) {
   const v = await GET(`/ops/vehicles/${vin}`);
   if (v.lonlat) { map.setView(ll(v.lonlat), Math.max(map.getZoom(), 19)); const old = [...S.hi]; S.hi = new Set(v.slot_id ? [v.slot_id] : []); restyleIds([...old, ...S.hi]); }
   post3d({ type: "select", vin }); openAcc("vehicles", false);
+  selectCar({ vin: v.vin, model: v.model, colour: v.colour, slot_id: v.slot_id });
   const el = document.createElement("div");
   el.className = "card";
-  el.innerHTML = `<b>${esc(v.vin)}</b> · ${esc(v.brand)} ${esc(v.model)} ${esc(v.variant)}
+  el.innerHTML = `<b class="mono">${esc(v.vin)}</b> <button data-copy="${esc(v.vin)}" title="Copy the VIN">📋</button> · ${esc(v.brand)} ${esc(v.model)} ${esc(v.variant)}
     <div class="kv"><span>Colour</span><span>${esc(v.colour)}</span><span>Status</span><span>${esc(v.status)} ${v.live_status && v.live_status !== v.status ? "(" + esc(v.live_status) + ")" : ""}</span>
     <span>Slot</span><span>${esc(v.slot_id || "—")} ${v.zone_id ? "· " + esc(v.zone_id) : ""}</span><span>Preferred</span><span>${esc(v.preferred_slot || "—")}</span>
     <span>Truck</span><span>${esc(v.truck_id || "—")}</span><span>In yard</span><span>${v.age_days} days (since ${esc(v.entry_ts?.replace("T", " "))})</span>
@@ -1066,6 +1068,11 @@ async function listDefects() {
   $$("select.bays").forEach((s) => { s.innerHTML = (s.id === "affBay" ? "" : s.options[0].outerHTML) + bays.map((b) => `<option>${b}</option>`).join(""); });
   loadCatalog().then(() => B.init(bays));
   PEN.init();
+  VinBox.attach($("#q"), { scope: "all", onPick: (vin) => showVehicle(vin) });
+  VinBox.attach($("#vSearch [name=vin]"), { scope: "all", onPick: (vin) => showVehicle(vin) });
+  VinBox.attach($("#defVin"), { scope: "yard" });
+  VinBox.attach($("#rFrom"), { scope: "yard", prefix: "vin:" });
+  VinBox.attach($("#rTo"), { scope: "yard", prefix: "vin:" });
   pollStatus(); setInterval(pollStatus, 2000);
   pollDash(); setInterval(pollDash, 2000);
   setInterval(() => { if (accOpen("trucks")) renderTrucks(); }, 4000);

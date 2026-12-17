@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-17 (night): project renamed, VIN suggestions as you type, select and copy cars
+
+- The project is now called **Digital Twin of RNAIPL OBL yard** (page title, header, 3D view, API, `run.py`, README).
+- **VIN suggestions as you type** in every VIN field: the search box, the truck's "Add VIN" field, the Cars tab,
+  defects and the route fields (`vin:` prefix). New endpoint `GET /ops/vin/suggest?q=&scope=all|yard|loadable`
+  ranks exact, then starts with, then ends with (the last digits), then contains, then close matches (one wrong
+  character for short input, two for 8 or more; O/I/Q typed for 0/1/0 is accepted). About 5 to 10 ms per keystroke.
+  The dropdown shows the colour swatch, model, colour, state and slot, highlights the matched part (amber when it is
+  a close match, with "1 different"), warns when a car cannot be loaded, and has "Pick the car on the map".
+- **Select and copy cars**: 📋 next to every VIN (map popup, car detail, Cars table, truck car list, suggestions,
+  dropdown). The last car you clicked becomes the selected car: a chip under the search box with copy and
+  "＋ load on the open truck", and it is the first suggestion in any empty VIN field, followed by recent VINs.
+- The truck "Add VIN" accepts VINs pasted with spaces or dashes.
+- Tests: `test_vin_suggest_prefix_suffix_and_close_matches`, `test_project_title_and_vin_picker_on_the_page`.
+
 
 ## 2026-12-17 (evening): no more 500 errors after a fresh clone, pen drawing for closures and road rules
 

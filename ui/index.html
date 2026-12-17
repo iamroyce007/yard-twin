@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Yard Twin · Oragadam</title>
+<title>Digital Twin of RNAIPL OBL yard</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="/ops/vendor/leaflet.css">
 <link rel="stylesheet" href="/ops/vendor/leaflet-geoman.css">
@@ -11,7 +11,7 @@
 <body>
 <!-- ============================================================ top bar -->
 <header id="top">
-  <div class="brand"><span class="logo" aria-hidden="true"></span>Yard Twin <span class="muted">Renault Nissan · Oragadam</span></div>
+  <div class="brand"><span class="logo" aria-hidden="true"></span>Digital Twin of RNAIPL OBL yard <span class="muted">Oragadam</span></div>
   <div class="simctl" aria-label="Simulation">
     <button id="btnPause" class="play" title="Start / pause the simulation">▶  Start</button>
     <div class="seg" id="speedSeg" role="group" aria-label="Simulation speed">
@@ -75,7 +75,8 @@
 
   <!-- ========================================================== sidebar: all manual controls -->
   <aside id="side">
-    <form id="search" class="searchbar" autocomplete="off"><input id="q" placeholder="Search VIN or slot…  (/)" aria-label="Search VIN or slot"><button class="primary">Go</button></form>
+    <form id="search" class="searchbar" autocomplete="off"><input id="q" placeholder="Search a VIN (any part, e.g. the last digits), a slot or a truck…  (/)" aria-label="Search VIN, slot or truck"><button class="primary">Go</button></form>
+    <div id="carChip" class="carchip" hidden></div>
     <div id="found"></div>
     <nav id="tabs" role="tablist" aria-label="Sections">
       <button data-tab="overview" class="on">◷<span>Overview</span></button>
@@ -149,7 +150,7 @@
           <div id="oOut"></div>
         </details>
         <details class="sub-acc"><summary>Defects (held cars)</summary>
-          <div class="row"><input id="defVin" placeholder="VIN"><input id="defText" placeholder="defect, e.g. scratch rear door"><button id="defAdd">Hold</button></div>
+          <div class="row"><input id="defVin" placeholder="VIN (type any part)"><input id="defText" placeholder="defect, e.g. scratch rear door"><button id="defAdd">Hold</button></div>
           <div id="defOut"></div>
         </details>
       </div>
@@ -160,7 +161,7 @@
       <summary><span class="ic">◉</span>Vehicles<span class="badge" id="bVehicles"></span></summary>
       <div class="body">
         <form id="vSearch" class="grid3">
-          <input name="vin" placeholder="VIN contains">
+          <input name="vin" placeholder="VIN (any part)">
           <select name="model"><option value="">any model</option></select>
           <input name="variant" placeholder="variant">
           <input name="colour" placeholder="colour">
@@ -358,6 +359,7 @@
 <script src="/ops/vendor/leaflet.js"></script>
 <script src="/ops/vendor/leaflet-geoman.min.js"></script>
 <script src="/ui/app.js"></script>
+<script src="/ui/vinpick.js"></script>
 <script src="/ui/board.js"></script>
 <script src="/ui/pen.js"></script>
 </body>

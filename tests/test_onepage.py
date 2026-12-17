@@ -216,3 +216,38 @@ def test_requirements_cover_the_server_imports():
     req = (Path(__file__).resolve().parents[1] / "requirements.txt").read_text().lower()
     for pkg in ("simpy", "ortools", "python-multipart", "fastapi", "uvicorn", "shapely", "networkx", "trimesh"):
         assert pkg in req, pkg
+
+
+def test_vin_suggest_prefix_suffix_and_close_matches(client):
+    vins = [v["vin"] for v in client.get("/ops/vehicles?limit=50").json()["vehicles"]]
+    vin = vins[0]
+    # whole VIN, lowercase, with spaces/dashes
+    m = client.get("/ops/vin/suggest", params={"q": vin.lower()}).json()["matches"]
+    assert m[0]["vin"] == vin and m[0]["match"] == "exact"
+    m = client.get("/ops/vin/suggest", params={"q": vin[:3] + "-" + vin[3:9]}).json()["matches"]
+    assert m and all(x["vin"].startswith(vin[:9]) for x in m if x["match"] == "starts")
+    # the last digits are enough
+    m = client.get("/ops/vin/suggest", params={"q": vin[-6:]}).json()["matches"]
+    assert vin in [x["vin"] for x in m]
+    # one wrong character still finds it, marked as a close match
+    tail = vin[-8:]
+    typo = tail[:-1] + ("A" if tail[-1] != "A" else "B")
+    m = client.get("/ops/vin/suggest", params={"q": typo, "limit": 50}).json()["matches"]
+    hit = [x for x in m if x["vin"] == vin]
+    assert hit and hit[0]["match"] == "close" and hit[0]["wrong"] == 1
+    # letter O typed for zero
+    if "0" in tail:
+        m = client.get("/ops/vin/suggest", params={"q": tail.replace("0", "O"), "limit": 50}).json()["matches"]
+        assert vin in [x["vin"] for x in m]
+    # results carry what the dropdown shows
+    assert {"model", "colour", "status", "slot_id", "loadable"} <= set(m[0])
+    assert client.get("/ops/vin/suggest", params={"q": "ZZZZZZZZZZ"}).json()["matches"] == []
+    assert client.get("/ops/vin/suggest", params={"q": ""}).json()["matches"] == []
+
+
+def test_project_title_and_vin_picker_on_the_page(client):
+    html = client.get("/").text
+    assert "<title>Digital Twin of RNAIPL OBL yard</title>" in html
+    assert "/ui/vinpick.js" in html and 'id="carChip"' in html
+    js = client.get("/ui/vinpick.js").text
+    assert "/ops/vin/suggest" in js and "data-copy" in js

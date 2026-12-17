@@ -211,4 +211,5 @@ The design is described in [OPS.md](OPS.md); the console is at `/ops`.
 | Runs correctly when started with `python run.py` | **Done** | one twin shared by the simulator and the page (fixed; `test_started_like_run_py_is_one_live_twin`) |
 | Simple to use: big Start/Pause, speed buttons, 3-step truck builder, Pick on map stays on | **Done** | header, Trucks tab |
 | Fresh clone works with no 500 errors (complete requirements, run.py installs what is missing, readable errors) | **Done** | `requirements.txt`, `run.py`, `data/logs/errors.log` |
+| VIN suggestions and close matches while typing, select a car, copy or enter its VIN anywhere | **Done** | `/ops/vin/suggest`, `ui/vinpick.js`; `test_vin_suggest_prefix_suffix_and_close_matches` |
 | Whole list checked end to end on a running server | **Done** | `python tools/audit_live.py`: 77 checks, all pass |

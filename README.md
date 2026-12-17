@@ -1,6 +1,6 @@
-# yard-twin: finished-vehicle yard digital twin (MVP)
+# Digital Twin of RNAIPL OBL yard
 
-A digital twin of the finished-vehicle yard at Sennakuppam, SIPCOT Oragadam (seed 12.831496, 79.944616). It covers:
+MVP digital twin of the finished-vehicle OBL (outbound logistics) yard of RNAIPL (Renault Nissan Automotive India Pvt Ltd), at Sennakuppam, SIPCOT Oragadam (seed 12.831496, 79.944616). It covers:
 
 - VIN-based slot allocation
 - FIFO picking
@@ -43,6 +43,11 @@ If anything fails, the page shows the reason and the file and line, and the full
 - Sidebar, 7 tabs: **Overview** · **Trucks** (1 create a truck of any capacity, 2 add its cars one by one: Add best car,
   Pick on map, a model or a VIN, 3 Dispatch and watch it load) · **Cars** · **Closures** · **Routes** · **Layout** (GIS
   editor) · **More** (simulation, mode, user and role, drivers, conflicts and audit).
+- VIN fields everywhere (search, truck "Add VIN", Cars tab, defects, routes with `vin:`) suggest cars as you type:
+  any part of the VIN works (the last 4 to 6 digits are enough), and close matches are shown when a character is
+  wrong or O was typed for 0. Click, or use ↑ ↓ Enter, to fill the field; 📋 copies a VIN. A car you click on the map,
+  in a popup or in a list becomes the **selected car** (chip under the search box: copy it, or ＋ load it on the open
+  truck), and it is offered first the next time you click into any VIN field. The dropdown can also pick the car on the map.
 
 The old addresses `/ops`, `/loading` and `/3d` open the same page. The raw annotation editor is optional:
 `python run.py --annotator` (port 8010). `make run` does the same; Windows needs no make. `python -m pytest` runs the 147 tests.

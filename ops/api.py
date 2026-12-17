@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from shapely.geometry import mapping
 
-from engines.state import V_ARRIVED, V_ASSIGNED, V_PARKED, V_PICKED, V_SHIPPED
+from engines.state import V_ARRIVED, V_ASSIGNED, V_NAMES as V_NAMES_, V_PARKED, V_PICKED, V_SHIPPED
 from twin.geo import ROOT, geom_to_ll
 
 from . import affinity as AF
@@ -581,6 +581,70 @@ def vehicles(request: Request, vin: str = "", brand: str = "", model: str = "", 
     with lv.lock:
         return INV.search(ctx, vin, brand, model, variant, colour, status, zone, slot_type, category, min_age, max_age,
                           truck, include_gone, sort, max(0, offset), max(1, min(limit, 1000)))
+
+
+_VIN_FIX = str.maketrans({"O": "0", "I": "1", "Q": "0"})        # letters a VIN never contains: the usual slips
+
+
+@router.get("/vin/suggest")
+def vin_suggest(request: Request, q: str = "", limit: int = 10, scope: str = "all"):
+    """VINs matching what is being typed, best first: exact, starts with, ends with (people type the last digits),
+    contains, then close matches (1-2 wrong characters). Lower case, spaces, dashes and O/I/Q typos are tolerated.
+    scope: all | yard (in the yard) | loadable (parked, free to put on a truck)."""
+    require(request, "view")
+    import re
+    lv, ctx = _ctx()
+    st = ctx.st
+    s = re.sub(r"[^A-Z0-9]", "", (q or "").upper()).translate(_VIN_FIX)[:17]
+    limit = max(1, min(int(limit), 50))
+    with lv.lock:
+        n = st.n_vehicles
+        vins = st.vin[:n]
+        status = np.asarray(st.v_status[:n])
+        in_yard = status <= V_PICKED
+        ok = np.ones(n, bool) if scope == "all" else in_yard.copy()
+        loadable = np.zeros(n, bool)
+        cand = AF.candidates(ctx)
+        loadable[np.asarray(cand, np.int64)] = True
+        if scope == "loadable":
+            ok &= loadable
+        idx = np.where(ok)[0]
+        out = []
+        if not s:
+            return dict(q=q, norm=s, matches=[])
+        L = len(s)
+        exact, pre, suf, sub, rest = [], [], [], [], []
+        for v in idx:
+            vin = vins[v]
+            if vin == s:
+                exact.append((v, 0, 0))
+            elif vin.startswith(s):
+                pre.append((v, 0, 0))
+            elif vin.endswith(s):
+                suf.append((v, 17 - L, 0))
+            else:
+                k = vin.find(s)
+                (sub if k >= 0 else rest).append((v, k, 0))
+        ranked = exact + pre + suf + sub
+        if len(ranked) < limit and L >= 4 and rest:           # close matches: fewest wrong characters in any window
+            rv = np.array([v for v, _, _ in rest])
+            arr = np.frombuffer("".join(vins[v] for v in rv).encode(), np.uint8).reshape(-1, 17)
+            qq = np.frombuffer(s.encode(), np.uint8)
+            win = np.lib.stride_tricks.sliding_window_view(arr, L, axis=1)          # (m, 17-L+1, L)
+            miss = (win != qq).sum(axis=2)
+            best, at = miss.min(axis=1), miss.argmin(axis=1)
+            tol = 1 if L < 8 else 2
+            order = np.argsort(best, kind="stable")
+            ranked += [(int(rv[i]), int(at[i]), int(best[i])) for i in order if best[i] <= tol]
+        for v, k, miss in ranked[:limit]:
+            v = int(v)
+            sl = int(st.v_slot[v])
+            out.append(dict(vin=vins[v], model=st.v_model[v], variant=st.v_variant[v], colour=st.v_colour[v],
+                            status=V_NAMES_[int(status[v])] if int(status[v]) < len(V_NAMES_) else str(int(status[v])),
+                            slot_id=ctx.yard.slot_ids[sl] if sl >= 0 else None, truck=st.v_reserved_for.get(v),
+                            loadable=bool(loadable[v]), at=k, len=L, wrong=miss,
+                            match="exact" if miss == 0 and k == 0 and L == 17 else "close" if miss else "ends" if k == 17 - L and k > 0 else "starts" if k == 0 else "contains"))
+    return dict(q=q, norm=s, matches=out)
 
 
 @router.get("/vehicles/{vin}")

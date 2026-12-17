@@ -1,4 +1,4 @@
-/* Yard Twin: one page. Dark operations theme; series colours validated (dataviz validator) on --panel. */
+/* Digital Twin of RNAIPL OBL yard: one page. Dark operations theme; series colours validated (dataviz validator) on --panel. */
 :root {
   --bg: #0a0d11; --panel: #11151b; --panel2: #161b22; --line: #232a33; --line2: #2e3743;
   --text: #e8edf2; --muted: #8d98a5; --faint: #5f6a77;
@@ -236,3 +236,27 @@ main.v-split .boardBody { grid-template-columns: 1fr; }
   #kpis { grid-template-columns: repeat(3, 1fr); height: auto; } header#top { flex-wrap: wrap; height: auto; padding: 8px; } .boardBody { grid-template-columns: 1fr; }
 }
 #board[hidden] { display: none; }
+
+/* VIN autocomplete + selected car */
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+#vinbox { position: fixed; z-index: 3000; max-height: min(460px, 60vh); overflow: auto; background: var(--panel); border: 1px solid var(--line2);
+  border-radius: 10px; box-shadow: 0 14px 40px rgba(0,0,0,.55); font-size: 14px; }
+#vinbox .vrow { display: flex; gap: 10px; align-items: center; padding: 8px 10px; cursor: pointer; border-bottom: 1px solid var(--line); }
+#vinbox .vrow.hi, #vinbox .vrow:hover { background: var(--panel2); box-shadow: inset 3px 0 0 #3b82f6; }
+#vinbox .vrow .sw { width: 12px; height: 26px; border-radius: 3px; flex: none; }
+#vinbox .vmain { flex: 1; min-width: 0; line-height: 1.35; }
+#vinbox .vvin { font-size: 15px; letter-spacing: .04em; }
+#vinbox .vmain .muted { font-size: 12px; }
+#vinbox mark { background: rgba(59,130,246,.35); color: #fff; border-radius: 3px; padding: 0 1px; }
+#vinbox mark.close { background: rgba(251,179,21,.35); }
+#vinbox button[data-copy] { min-height: 30px; padding: 3px 8px; }
+.vtag { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 9px; background: var(--panel2); border: 1px solid var(--line2); color: var(--muted); margin-left: 4px; vertical-align: 1px; }
+.vtag.ok { color: var(--good); border-color: var(--good); } .vtag.close { color: var(--warn); border-color: var(--warn); } .vtag.sel { color: #7fb2ff; border-color: #3b82f6; }
+#vinbox .vhint { padding: 10px 12px; color: var(--muted); }
+#vinbox .vfoot { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 10px; position: sticky; bottom: 0; background: var(--panel); }
+#vinbox .vfoot button { min-height: 30px; padding: 4px 10px; }
+.carchip { display: flex; align-items: center; gap: 8px; margin: 8px 0; padding: 8px 10px; background: var(--panel2); border: 1px solid #3b82f6; border-radius: 9px; }
+.carchip .sw { width: 12px; height: 26px; border-radius: 3px; flex: none; }
+.carchip .grow { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.carchip button { min-height: 30px; padding: 3px 9px; }
+button[data-copy] { min-height: 28px; padding: 2px 7px; font-size: 13px; }

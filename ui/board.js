@@ -123,14 +123,14 @@ const B = {
         <button data-a="fill" class="big">Fill all ${room}</button>
       </div>
       <div class="row"><select data-f="model" aria-label="Model"><option value="">any model</option>${models.map((m) => `<option ${m === this.sugModel ? "selected" : ""}>${esc(m)}</option>`).join("")}</select>
-        <input data-f="vin" placeholder="or type a VIN" maxlength="17" aria-label="VIN"><button data-a="addvin">＋ Add VIN</button></div>
+        <input data-f="vin" placeholder="or type a VIN (any part)" maxlength="24" aria-label="VIN"><button data-a="addvin">＋ Add VIN</button></div>
       <h4>Suggested next <span class="muted">best affinity first${t.bay ? " for bay " + esc(t.bay) : ""}</span></h4><div class="sugg" data-sugg><div class="muted small">loading…</div></div>`
       : `<div class="full">✓ Truck is full. Dispatch it, or raise the capacity below.</div>`) : ""}
       <h4>On this truck <span class="muted">${t.cars.length} car${t.cars.length === 1 ? "" : "s"}, in load order</span></h4>
       <div class="carlist">${t.cars.length ? t.cars.map((c) => `<div class="carrow" data-vin="${esc(c.vin)}">
           <span class="n">${c.load_seq ?? ""}</span><span class="sw" style="background:${paint(c.model, c.colour)}"></span>
           <span class="v"><b>${esc(c.model || "")}</b> <span>${esc(c.variant || "")} · ${esc(c.colour || "")}</span><br><span>${esc(c.vin)} · ${esc(c.slot_id || "—")} · ${esc(c.deck || "")} · ${esc(c.status || "")}</span></span>
-          <span class="acts">${ed ? `<button data-a="rm" title="Take this car off the truck">✕</button>` : ""}<button data-a="defect" title="Report a defect: the car is held and a matching car replaces it">⚠</button></span></div>`).join("")
+          <span class="acts"><button data-copy="${esc(c.vin)}" title="Copy the VIN">📋</button>${ed ? `<button data-a="rm" title="Take this car off the truck">✕</button>` : ""}<button data-a="defect" title="Report a defect: the car is held and a matching car replaces it">⚠</button></span></div>`).join("")
         : '<div class="empty">No cars yet. Use “Add best car” or “Pick on map”.</div>'}</div>
       <div class="actions">${ed ? `<button data-a="dispatch" class="primary big go" ${t.planned ? "" : "disabled"} title="The truck drives in and the drivers load it, live in the simulation">▶ Dispatch truck</button>` : ""}
         <button data-a="board" title="Decks, driver timeline and load sequence">▤ Show plan</button>
@@ -164,7 +164,7 @@ const B = {
       const vin = e.target.closest("[data-vin]")?.dataset.vin;
       if (a === "board") { $("#board").hidden = false; $("#board").classList.remove("min"); }
       if (a === "cap-" || a === "cap+") setCap(this.t.capacity + (a === "cap+" ? 1 : -1));
-      if (a === "addvin") { const v = $("[data-f=vin]", el).value.trim().toUpperCase(); if (!v) return toast("Type a VIN first", true); this.addCar({ vin: v }).then((ok) => { const i = $("#truckEdit [data-f=vin]"); if (ok && i) i.value = ""; }); }
+      if (a === "addvin") { const v = $("[data-f=vin]", el).value.replace(/[^A-Za-z0-9]/g, "").toUpperCase(); if (!v) return toast("Type a VIN first", true); this.addCar({ vin: v }).then((ok) => { const i = $("#truckEdit [data-f=vin]"); if (ok && i) i.value = ""; }); }
       if (a === "addbest") this.addCar({ model: this.sugModel || undefined }, btn);
       if (a === "fill") act(async () => { let r; for (let i = 0; i < this.t.capacity - this.t.planned; i++) r = await POST(`/ops/trucks/${id}/cars/add`, { model: this.sugModel || undefined }); return r; }, btn);
       if (a === "pick") this.picking ? this.stopPick() : this.startPick();
@@ -178,6 +178,7 @@ const B = {
           toast(`${id}: ${r.transferred.length} cars to ${r.alternative || "—"}, ${r.returned_to_yard.length} back to the yard`, false, 8000); return GET(`/ops/trucks/${id}`); }); }
     });
     put("#truckEdit", el);
+    VinBox.attach($("[data-f=vin]", el), { scope: "yard", needLoadable: true });
   },
   async addCar(body, btn) {
     if (!this.sel) { toast("Select or create a truck first (Trucks tab)", true); openAcc("trucks"); return false; }
@@ -193,12 +194,13 @@ const B = {
   async suggest() {
     const box = $("[data-sugg]"); if (!box || !this.sel) return;
     let d; try { d = await GET(`/ops/trucks/${this.sel}/suggest?k=10&model=${encodeURIComponent(this.sugModel)}`); } catch { box.innerHTML = ""; return; }
+    this.sugRows = d.suggestions;
     box.innerHTML = d.suggestions.length ? d.suggestions.map((r) => `<div class="carrow" data-vin="${esc(r.vin)}" data-slot="${esc(r.slot_id)}" data-tip="${esc(r.vin)} · slot ${esc(r.slot_id)} · affinity ${r.affinity}${r.bay ? " at " + esc(r.bay) : ""} · click the row to see it on the map">
         <span class="sw" style="background:${paint(r.model, r.colour)}"></span><span class="v"><b>${esc(r.model)}</b> <span>${esc(r.variant || "")} · ${esc(r.colour || "")}</span><br><span>${esc(tail(r.vin))} · ${esc(r.slot_id)} · ${fmtM(r.drive_m)} to bay</span></span>
-        <span class="score">${(+r.affinity).toFixed(2)}</span><button data-a="sadd" class="primary" title="Add to ${esc(this.sel)}">＋ Add</button></div>`).join("") : '<div class="empty">No loadable car' + (this.sugModel ? " of " + esc(this.sugModel) : "") + "</div>";
+        <span class="score">${(+r.affinity).toFixed(2)}</span><span class="acts"><button data-copy="${esc(r.vin)}" title="Copy the VIN">📋</button><button data-a="sadd" class="primary" title="Add to ${esc(this.sel)}">＋ Add</button></span></div>`).join("") : '<div class="empty">No loadable car' + (this.sugModel ? " of " + esc(this.sugModel) : "") + "</div>";
     box.onclick = (e) => { const row = e.target.closest("[data-vin]"); if (!row) return; e.stopPropagation();
       if (e.target.closest("[data-a=sadd]")) this.addCar({ vin: row.dataset.vin }, e.target.closest("button"));
-      else { const i = S.idx.get(row.dataset.slot); if (i != null) map.fitBounds(S.layers[i].getBounds(), { maxZoom: 20 }); } };
+      else { selectCar(this.sugRows?.find((x) => x.vin === row.dataset.vin) || { vin: row.dataset.vin }); const i = S.idx.get(row.dataset.slot); if (i != null) map.fitBounds(S.layers[i].getBounds(), { maxZoom: 20 }); } };
   },
   // ------------------------------------------------------------ plan board (bottom of the stage)
   board(t) {
