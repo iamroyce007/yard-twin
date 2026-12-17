@@ -19,3 +19,6 @@ tools/triposr/work/
 data/3d/cars/candidates/
 # third-party models kept only for comparison (not used by the viewer)
 data/3d/cars/external/
+# operations layer runtime state (overlay is kept: delete it to clear all closures)
+data/ops/ops.db*
+data/ops/assets/

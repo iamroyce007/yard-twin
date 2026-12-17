@@ -204,6 +204,11 @@ class TrackingService:
         self._alert(A.wrong_slot(v["vin"], v.get("planned_slot"), slot_id))
         if v.get("planned_slot") and v["planned_slot"] != slot_id:
             self._set_slot(v["planned_slot"], "FREE", None)
+        prev = v.get("slot_id")                    # re-park (e.g. a slot inferred mid-manoeuvre): release the old slot
+        if prev and prev != slot_id:
+            j = self.si.get(prev)
+            if j is not None and self.slot_vin[j] == v["vin"]:
+                self._set_slot(prev, "FREE", None)
         v.update(status="PARKED", slot_id=slot_id, moving=False, parked_via=via, t_last=self.clock_t)
         self._set_slot(slot_id, "OCCUPIED", v["vin"])
         i = self.si.get(slot_id)

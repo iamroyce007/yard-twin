@@ -52,6 +52,8 @@ from twin.yard_model import load as load_yard
 
 app = FastAPI(title="yard-twin")
 app.add_middleware(GZipMiddleware, minimum_size=2000)
+from ops.api import router as ops_router  # noqa: E402
+app.include_router(ops_router)
 
 
 @app.middleware("http")
@@ -59,7 +61,7 @@ async def no_stale_app_files(request, call_next):
     """App code and scene data revalidate on every load, so an edit is never hidden by the browser cache."""
     resp = await call_next(request)
     p = request.url.path
-    if p == "/" or p.startswith(("/static/", "/3d/app", "/3d/data/")):
+    if p == "/" or p.startswith(("/static/", "/3d/app", "/3d/data/", "/ops/static/")):
         resp.headers["Cache-Control"] = "no-cache"
     return resp
 
@@ -84,6 +86,9 @@ class Live:
         self.loop = None
         self.jobs: dict = {}
         self.policy_name = "optimised"
+        self.mode = (config().get("ops") or {}).get("mode", "demo")   # demo: synthetic traffic; live: API / sensors only
+        self.ops = None
+        self.pcon = None
         self.new_sim()
 
     # ------------------------------------------------------------ simulation
@@ -98,6 +103,8 @@ class Live:
         self.sim.seed_stock()
         self.bootstrap_tracking()
         self.started = False
+        from ops.runtime import attach                 # operations layer: overlay, ledger, drivers, trucks
+        attach(self)
 
     def bootstrap_tracking(self):
         st, tr, y = self.sim.st, self.tracking, self.yard
@@ -138,6 +145,8 @@ class Live:
         self.con.execute("COMMIT")
 
     def on_sim_event(self, e: dict):
+        if self.ops is not None:
+            self.ops.on_event(e)
         for src in self.sources:
             for o in src.observe(e):
                 self.tracking.ingest(o)
@@ -148,6 +157,8 @@ class Live:
         if self.thread and self.thread.is_alive():
             self.paused = False
             return
+        if not self.started and self.mode != "demo":
+            self.started = True                  # live operations: no synthetic arrivals or trucks
         if not self.started:
             s = self.sim
             for r in s.arrivals:
@@ -185,6 +196,12 @@ class Live:
             now = time.time()
             if now - last_tick > 1.0:
                 self.tracking.tick(self.sim.st.occupancy())
+                if self.ops is not None:
+                    try:
+                        with self.lock:
+                            self.ops.tick()
+                    except Exception as e:  # noqa: BLE001
+                        print("[ops] tick failed:", repr(e))
                 last_tick = now
             if now - last_flush > 2.0:
                 try:
@@ -235,6 +252,9 @@ WEB3D = ROOT / "web3d"
 app.mount("/static", StaticFiles(directory=WEB), name="web")
 app.mount("/3d/app", StaticFiles(directory=WEB3D, html=True), name="web3d")
 app.mount("/3d/data", StaticFiles(directory=DATA / "3d"), name="data3d")
+(ROOT / "ops" / "web").mkdir(exist_ok=True)
+app.mount("/ops/static", StaticFiles(directory=ROOT / "ops" / "web"), name="ops_web")
+app.mount("/ops/vendor", StaticFiles(directory=ROOT / "annotator" / "vendor"), name="ops_vendor")
 
 
 @app.get("/")

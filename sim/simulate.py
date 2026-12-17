@@ -134,7 +134,12 @@ class Sim:
         self.rec["alerts"].append(dict(t=self.env.now, type=kind, **kw))
         self.emit("ALERT", vin=kw.get("vin"), slot=kw.get("slot"), alert=kind, **{k: v for k, v in kw.items() if k not in ("vin", "slot")})
 
-    def path(self, a_key, b_key, mode="drive_m") -> list:
+    def path(self, a_key, b_key, mode="drive_m", cls: str = "car") -> list:
+        net = getattr(self, "net", None)                 # ops layer: routes follow closures and lane rules
+        if net is not None and mode == "drive_m":
+            xy = net.path_xy(a_key, b_key, cls)
+            if xy:
+                return xy
         g = self.yard.graph
         a, b = g.idx(a_key), g.idx(b_key)
         _, pred = g.sssp([a], mode, pred=True)
@@ -147,7 +152,9 @@ class Sim:
         if not hasattr(self, "_vin_model"):
             self._vin_model = {r["vin"]: r.get("model") for r in list(self.initial) + list(self.arrivals)}
         try:
-            tr = drive.plan(self.yard.graph.G, a_key, b_key, model=self._vin_model.get(vin), start_heading=start_heading)
+            net = getattr(self, "net", None)
+            G = net.digraph("car") if net is not None else self.yard.graph.G
+            tr = drive.plan(G, a_key, b_key, model=self._vin_model.get(vin), start_heading=start_heading)
         except (ValueError, KeyError):
             yield from self.move_along(vin, self.path(a_key, b_key), budget)
             return
@@ -347,7 +354,7 @@ class Sim:
         bay_key = ("obl_bay", bay)
         to_bay = y.truck_gate_to_bay_m.get(bay, 300.0) / (c["truck_speed_kmh"] / 3.6)
         if self.live:
-            yield from self.move_along(tid, self.path(gate, bay_key), to_bay, kind="truck", step_s=6)
+            yield from self.move_along(tid, self.path(gate, bay_key, cls="truck"), to_bay, kind="truck", step_s=6)
         else:
             yield env.timeout(to_bay)
         rec["t_at_bay"] = env.now
@@ -391,7 +398,7 @@ class Sim:
             self.bay_wait.pop(0).succeed()
         back = y.bay_to_truck_gate_m.get(bay, 300.0) / (c["truck_speed_kmh"] / 3.6)
         if self.live:
-            yield from self.move_along(tid, self.path(bay_key, gate), back, kind="truck", step_s=6)
+            yield from self.move_along(tid, self.path(bay_key, gate, cls="truck"), back, kind="truck", step_s=6)
         else:
             yield env.timeout(back)
         for i in range(len(jobs)):

@@ -224,3 +224,26 @@ drive:                     # Phase 5 driving model (twin/drive.py). Values from 
   clearance_s: 2.0                    # reservations: time gap between two cars at one node
   reserve_radius_m: 3.0
   use_one_way_proposal: true          # one-way circulation plan applied to the yard graph (user, 2026-12-10)
+
+ops:                         # operations layer (ops/, docs/OPS.md)
+  mode: demo                 # demo: synthetic arrivals and trucks; live: API / sensor input only (POST /ops/mode)
+  auto_reallocate: true      # cars in a newly closed slot are moved to their next-best slot at once
+  restore_preferred: true    # cars moved out by a closure go back when their slot reopens
+  default_brand: Renault
+  vin_serial_start: 700000   # serials for VINs allocated by the twin (synthetic data uses 100001+)
+  vin_year_code: "T"         # 2026
+  walk_to_car_s: 60          # yard driver reaching a car for a relocation
+  standby_trucks: true       # a broken truck's cars may go to a standby truck when no other truck has room
+  standby_eta_min: 30
+  truck_overdue_min: 15
+  auth:
+    default_role: viewer     # without tokens the X-Role header is trusted (prototype); set tokens for real use
+    tokens: {}               # e.g. {"<token>": {user: "asha", role: "planner"}}
+  affinity:
+    weights: {distance: 0.30, demand: 0.15, newness: 0.10, orders: 0.25, age: 0.15, blocking: 0.05}
+    new_model_months: 12     # a model launched within this many months counts as "new" (manual threshold)
+    model_launch:            # ASSUMPTION (docs/ASSUMPTIONS.md O1): India launch dates, public sources, to confirm
+      Kwid: "2015-09-24"
+      Triber: "2019-08-28"
+      Kiger: "2021-02-15"
+      Duster: "2026-03-01"     # data/models.csv note: launched Mar 2026

@@ -105,3 +105,16 @@ Vehicle facts come only from data/models.csv, variants.csv and colours.csv (data
 - H5 Paint hex values are base colours from configurator renders after a per-model exposure match. Screens and real paint (metallic flake, lighting) will differ.
   - Dual-tone body colours reuse the matching single-tone paint.
   - Roof colours use the model's Stealth Black.
+
+
+## O. Operations layer and GIS editor (2026-12-17, docs/OPS.md)
+
+| # | Assumption | Status |
+|---|---|---|
+| O1 | "New model" for affinity: a model whose India launch is within `ops.affinity.new_model_months` (12). Launch dates come from public sources: Kwid 2015-09, Triber 2019-08, Kiger 2021-02, and Duster 2026-03 (the data/models.csv note). The affinity weights (distance 0.30, orders 0.25, demand 0.15, age 0.15, newness 0.10, blocking 0.05) are starting values, not tuned on real loading data. | **ASK** (dates and weights) |
+| O2 | Without `ops.auth.tokens` the `X-Role` / `X-User` headers are trusted. This is a prototype stand-in for the company identity provider. | Prototype only |
+| O3 | The driver roster comes from data/synthetic/drivers.csv (8 inbound, 12 outbound). A driver needs 60 s to reach a car for a relocation (`walk_to_car_s`). A standby truck is assumed available 30 min after a breakdown (`standby_eta_min`). | **ASK** |
+| O4 | A closed slot cannot be entered or left. Cars in slots cut off by a closure (no drivable route out) stay where they are and are reported as stranded, rather than being moved through the closure. | Rule; change in `ops/parking.py` |
+| O5 | The reverse direction of a one-way lane has the same length and geometry as the forward one. "forward" means the direction the lane was digitised in. | Applied |
+| O6 | When the twin runs, evacuation moves queue for inbound drivers at priority 1. A large closure therefore empties over time (about 1.5 h for 210 cars with 8 drivers), and until a car has physically left, its slot shows OCCUPIED. | Applied |
+| O7 | Uploaded 3D models are stored and assigned, but the 3D view still draws the catalogue model for each car. | Partial |

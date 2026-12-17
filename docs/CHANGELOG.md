@@ -1,6 +1,19 @@
 # Changelog
 
 
+## 2026-12-17: operations layer and GIS editor (MVP to-do list)
+
+- New `/ops` console, `ops/` package and `/ops/*` API. Design in docs/OPS.md; item-by-item status in docs/MVP_CHECKLIST.md.
+  - Closures (slots, lanes, drawn areas; temporary with auto reopen, or permanent, optionally scheduled) with an impact preview, automatic reallocation to the next-best slot and restore on reopen.
+  - Lane rules at run time (direction, speed, car/truck/emergency/no-entry/restricted access) and diversions; all routing is rule-aware.
+  - VIN allocation and validation, a credit/debit ledger with duplicate rejection, manual vehicle add/modify/remove, 3D model upload, manual moves with override.
+  - Affinity loading (proximity, demand, newness, sales orders, age, blocking), manual car count, truck delay/breakdown/transfer/standby fallback.
+  - Driver roster with utilisation, max simultaneous moves and shortage waves; conflict scan; roles and audit log; demo/live mode switch.
+  - Layout editor: draw/edit lots, slots, lanes, boundary, gates and bays with snapping and undo/redo; validate, save with history, publish (rebuilds the twin on the same clock), import/export.
+- The 2D map and the 3D view draw closures, closed and cut-off slots, lane rules and zone caps, and refresh on every change.
+- Tracking fix: a car re-parked after a slot was inferred mid-manoeuvre releases that slot (no phantom occupants after an evacuation).
+- 24 new tests (139 in all).
+
 ## Car models: hull models from renault_cars.zip, tinted per car
 
 - The yard and 3D-model view now draw the third-party silhouette-hull models (renault_cars.zip, user-supplied):
