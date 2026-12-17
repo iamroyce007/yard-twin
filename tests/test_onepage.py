@@ -247,7 +247,7 @@ def test_vin_suggest_prefix_suffix_and_close_matches(client):
 
 def test_project_title_and_vin_picker_on_the_page(client):
     html = client.get("/").text
-    assert "<title>Digital Twin of RNAIPL OBL yard</title>" in html
+    assert "<title>Digital Twin of RNAIPL OBL Yard</title>" in html
     assert "/ui/vinpick.js" in html and 'id="carChip"' in html
     js = client.get("/ui/vinpick.js").text
     assert "/ops/vin/suggest" in js and "data-copy" in js

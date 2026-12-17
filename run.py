@@ -85,7 +85,7 @@ def main():
     procs = [subprocess.Popen([PY, "-m", "api.main"], cwd=ROOT, env=_env())]
     if a.annotator:
         procs.append(subprocess.Popen([PY, "-m", "annotator.server"], cwd=ROOT, env=_env()))
-    print("[run] Digital Twin of RNAIPL OBL yard:  http://127.0.0.1:8020   (everything on this one page)")
+    print("[run] Digital Twin of RNAIPL OBL Yard:  http://127.0.0.1:8020   (everything on this one page)")
     if a.annotator:
         print("[run] annotator:  http://127.0.0.1:8010")
     print("[run] the API needs ~15 s to load the yard model and seed the stock; Ctrl+C to stop")

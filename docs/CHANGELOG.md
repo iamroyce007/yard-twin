@@ -2,7 +2,7 @@
 
 ## 2026-12-17 (night): project renamed, VIN suggestions as you type, select and copy cars
 
-- The project is now called **Digital Twin of RNAIPL OBL yard** (page title, header, 3D view, API, `run.py`, README).
+- The project is now called **Digital Twin of RNAIPL OBL Yard** (page title, header, 3D view, API, `run.py`, README).
 - **VIN suggestions as you type** in every VIN field: the search box, the truck's "Add VIN" field, the Cars tab,
   defects and the route fields (`vin:` prefix). New endpoint `GET /ops/vin/suggest?q=&scope=all|yard|loadable`
   ranks exact, then starts with, then ends with (the last digits), then contains, then close matches (one wrong

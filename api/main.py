@@ -50,7 +50,7 @@ from twin.db import vin_valid
 from twin.geo import DATA, ENU, ROOT, config, geom_to_ll
 from twin.yard_model import load as load_yard
 
-app = FastAPI(title="Digital Twin of RNAIPL OBL yard")
+app = FastAPI(title="Digital Twin of RNAIPL OBL Yard")
 app.add_middleware(GZipMiddleware, minimum_size=2000)
 ERROR_LOG = DATA / "logs" / "errors.log"
 

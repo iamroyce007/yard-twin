@@ -1,4 +1,4 @@
-# Digital Twin of RNAIPL OBL yard
+# Digital Twin of RNAIPL OBL Yard
 
 MVP digital twin of the finished-vehicle OBL (outbound logistics) yard of RNAIPL (Renault Nissan Automotive India Pvt Ltd), at Sennakuppam, SIPCOT Oragadam (seed 12.831496, 79.944616). It covers:
 
