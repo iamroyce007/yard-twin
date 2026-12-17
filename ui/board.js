@@ -2,10 +2,11 @@
 /* Trucks & loading: build trucks one at a time (any capacity) and add cars one at a time, then see the whole plan:
    carrier decks, per-driver pick timeline, load sequence, the cars' slots on the map and the bay in 3D.
    Uses globals from app.js: $, $$, esc, GET/POST/PATCH/DEL, table, put, toast, map, S, ll, setMode, showVehicle,
-   catalog, fmtM, fmtS, fromLocal, toLocal, post3d, enuOf, planGroup, openAcc, accOpen. */
+   catalog, fmtM, fmtS, fromLocal, toLocal, post3d, enuOf, planGroup, openAcc, accOpen, banner. */
 
 const EDITABLE = new Set(["PLANNED", "DELAYED"]);
 const ACTIVE_T = new Set(["PLANNED", "DELAYED", "ARRIVING", "WAITING", "AT_BAY", "LOADING", "ROUTE_BLOCKED", "BROKEN"]);
+const LIFE = ["PLANNED", "ARRIVING", "WAITING", "AT_BAY", "LOADING", "DEPARTED"];
 let truckRows = [], truckTimer = null, showDone = false;
 
 function paint(model, colour) {
@@ -15,6 +16,8 @@ function paint(model, colour) {
 }
 const tail = (vin) => (vin || "").slice(-6);
 const mins = (s) => (s == null ? "—" : (s / 60).toFixed(1));
+// what the editor shows; it is only rebuilt when this changes, so typing is never wiped by the 4 s refresh
+const sig = (t) => JSON.stringify([t.status, t.capacity, t.bay, t.eta, t.carrier, t.dealer, t.notes, t.loaded, t.cars.map((c) => [c.vin, c.status, c.load_seq])]);
 
 function renderTrucksSoon() { clearTimeout(truckTimer); truckTimer = setTimeout(renderTrucks, 400); }
 async function renderTrucks() {
@@ -22,99 +25,152 @@ async function renderTrucks() {
   truckRows = d.trucks.slice().reverse();
   const active = truckRows.filter((t) => ACTIVE_T.has(t.status));
   $("#bTrucks").textContent = active.length ? `${active.length} active` : "";
+  $("#tbTrucks").textContent = active.length || "";
   const rows = showDone ? truckRows : active;
   const el = $("#truckList");
-  if (!truckRows.length) { el.innerHTML = '<div class="empty">No trucks yet. Add one above, then add its cars one by one.</div>'; }
+  if (!truckRows.length) el.innerHTML = '<div class="empty big">No trucks yet. Create one above, then add its cars one by one.</div>';
   else {
-    el.innerHTML = rows.map((t) => {
-      const cells = Array.from({ length: t.capacity }, (_, i) => `<i class="${i < t.loaded ? "ld" : i < t.planned ? "on" : ""}"></i>`).join("");
-      return `<div class="tcard ${t.truck_id === B.sel ? "sel" : ""}" data-id="${esc(t.truck_id)}" tabindex="0">
-        <div><span class="tid">${esc(t.truck_id)}</span> <span class="status ${esc(t.status)}">${esc(t.status.replace("_", " "))}</span></div>
-        <div class="meta">${t.planned}/${t.capacity} cars${t.loaded ? ` · ${t.loaded} loaded` : ""}</div>
-        <div class="meta">${t.bay ? "bay " + esc(t.bay) : "bay: best"} · ETA ${esc((t.eta || "").slice(11, 16))}${t.dealer ? " · " + esc(t.dealer) : ""}</div>
-        <div class="meta">${t.predicted ? `TAT ${t.predicted.tat_min} min · ${t.drivers} drivers` : ""}</div>
-        <div class="fill">${cells}</div></div>`;
-    }).join("") + `<label class="chk small muted"><input type="checkbox" id="showDone" ${showDone ? "checked" : ""}> show departed and cancelled (${truckRows.length - active.length})</label>`;
+    el.innerHTML = `<div class="tlhead"><b>Trucks</b><span class="muted">${active.length} active · ${truckRows.length - active.length} done</span><span class="grow"></span>
+        <label class="chk small muted"><input type="checkbox" id="showDone" ${showDone ? "checked" : ""}> show departed &amp; cancelled</label></div>`
+      + (rows.length ? rows.map((t) => {
+        const cells = Array.from({ length: t.capacity }, (_, i) => `<i class="${i < t.loaded ? "ld" : i < t.planned ? "on" : ""}"></i>`).join("");
+        return `<div class="tcard ${t.truck_id === B.sel ? "sel" : ""}" data-id="${esc(t.truck_id)}" tabindex="0" role="button" aria-label="Open truck ${esc(t.truck_id)}">
+          <div class="l1"><span class="tid">${esc(t.truck_id)}</span><span class="status ${esc(t.status)}">${esc(t.status.replace("_", " "))}</span><span class="grow"></span><b class="cnt">${t.planned}<span>/${t.capacity}</span></b></div>
+          <div class="fill">${cells}</div>
+          <div class="meta">${t.bay ? "bay " + esc(t.bay) : "bay chosen automatically"}${t.dealer ? " · " + esc(t.dealer) : ""}${t.predicted ? ` · TAT ${t.predicted.tat_min} min · ${t.drivers} drivers` : ""}</div></div>`;
+      }).join("") : '<div class="empty">No active trucks.</div>');
     $$(".tcard", el).forEach((c) => { c.onclick = () => B.select(c.dataset.id); c.onkeydown = (e) => { if (e.key === "Enter") B.select(c.dataset.id); }; });
     $("#showDone").onchange = (e) => { showDone = e.target.checked; renderTrucks(); };
   }
-  if (B.sel) { const t = truckRows.find((x) => x.truck_id === B.sel); if (t) B.show(t, false); }
+  if (B.sel) { const t = truckRows.find((x) => x.truck_id === B.sel); if (t && sig(t) !== B.sig) B.show(t, false); }
 }
 
 const B = {
-  sel: null, bays: [], sugModel: "",
+  sel: null, bays: [], sugModel: "", sig: null, picking: false, busy: false,
   init(bays) {
     this.bays = bays;
     const f = $("#newTruck");
-    $$("[data-step]", f).forEach((b) => (b.onclick = () => { const i = f.capacity; i.value = Math.max(1, Math.min(40, (+i.value || 7) + +b.dataset.step)); }));
+    $$("[data-step]", f).forEach((b) => (b.onclick = (e) => { e.preventDefault(); const i = f.capacity; i.value = Math.max(1, Math.min(40, (parseInt(i.value, 10) || 7) + +b.dataset.step)); }));
     f.addEventListener("submit", async (e) => {
       e.preventDefault();
       const fd = Object.fromEntries(new FormData(f));
-      const body = { truck_id: fd.truck_id || undefined, capacity: +fd.capacity || 7, bay: fd.bay || undefined, eta: fromLocal(fd.eta) || undefined, carrier: fd.carrier || undefined, dealer: fd.dealer || undefined };
-      const t = await POST("/ops/trucks", body);
-      toast(`${t.truck_id} added (${t.capacity}-car). Now add its cars one by one.`);
+      const cap = parseInt(fd.capacity, 10);
+      if (!(cap >= 1 && cap <= 40)) return toast("Capacity must be 1 to 40 cars", true);
+      const body = { truck_id: fd.truck_id || undefined, capacity: cap, bay: fd.bay || undefined, eta: fromLocal(fd.eta) || undefined, carrier: fd.carrier || undefined, dealer: fd.dealer || undefined };
+      let t; try { t = await POST("/ops/trucks", body); } catch { return; }
+      toast(`Truck ${t.truck_id} created (${t.capacity} cars). Now add its cars.`);
       f.truck_id.value = ""; await renderTrucks(); this.select(t.truck_id);
     });
     $("#boardClose").onclick = () => { $("#board").hidden = true; planGroup.clearLayers(); };
     $("#boardMin").onclick = () => { $("#board").classList.toggle("min"); $("#boardMin").textContent = $("#board").classList.contains("min") ? "▴" : "▾"; };
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && this.picking) this.stopPick(); });
   },
   async select(tid, fly = true) {
-    this.sel = tid; openAcc("trucks", false);
-    const t = await GET(`/ops/trucks/${tid}`);
+    this.stopPick();
+    this.sel = tid; this.sig = null; openAcc("trucks", false);
+    let t; try { t = await GET(`/ops/trucks/${tid}`); } catch { this.sel = null; put("#truckEdit", ""); return; }
     $$(".tcard").forEach((c) => c.classList.toggle("sel", c.dataset.id === tid));
     this.show(t, fly);
+    $("#board").hidden = false; $("#board").classList.add("min"); $("#boardMin").textContent = "▴";   // plan header only; ▴ opens it
+    setTimeout(() => $("#truckEdit").scrollIntoView({ behavior: "smooth", block: "start" }), 50);
   },
-  async show(t, fly) {
-    this.t = t;
+  show(t, fly) {
+    this.t = t; this.sig = sig(t);
+    const keep = $("#truckEdit [data-f=vin]")?.value || "", moreOpen = $("#truckEdit details.more")?.open;
     this.editor(t);
+    if (moreOpen && $("#truckEdit details.more")) $("#truckEdit details.more").open = true;
+    if (keep && $("#truckEdit [data-f=vin]")) $("#truckEdit [data-f=vin]").value = keep;
     this.board(t);
     this.onMap(t, fly);
     if (EDITABLE.has(t.status) && t.planned < t.capacity) this.suggest();
+    if (this.picking && !(EDITABLE.has(t.status) && t.planned < t.capacity)) this.stopPick();
+  },
+  // ------------------------------------------------------------ pick cars on the map, one click per car, until Done
+  startPick() {
+    this.picking = true;
+    const arm = () => setMode("pickSlotFor", async (sid) => {
+      if (!this.picking) return;
+      let d; try { d = await GET(`/ops/slots/${encodeURIComponent(sid)}`); } catch { return arm(); }
+      if (!d.occupant) toast(`${sid} is empty: click a blue (occupied) slot`, true); else await this.addCar({ vin: d.occupant });
+      if (this.picking) arm();
+    });
+    arm();
+    banner(`Click parked cars (blue slots) to add them to <b>${esc(this.sel)}</b>. Esc or Done to stop.`, () => this.stopPick());
+    $("#truckEdit [data-a=pick]")?.classList.add("on");
+  },
+  stopPick() {
+    if (!this.picking) return;
+    this.picking = false; setMode(null); banner(null);
+    $("#truckEdit [data-a=pick]")?.classList.remove("on");
   },
   // ------------------------------------------------------------ sidebar editor for one truck
   editor(t) {
     const ed = EDITABLE.has(t.status), room = t.capacity - t.planned;
     const models = catalog ? catalog.models.map((m) => m.model) : [];
-    const el = document.createElement("div"); el.className = "card";
-    el.innerHTML = `<div class="row" style="margin:0"><b style="font-size:14px">${esc(t.truck_id)}</b><span class="status ${esc(t.status)}">${esc(t.status)}</span>
-        <span class="muted">${t.planned}/${t.capacity} cars${room > 0 && ed ? ` · room for ${room}` : ""}</span><span class="grow"></span><button data-a="board" title="Show the full plan">Plan ▸</button></div>
-      ${ed ? `<div class="grid3">
-        <label>Capacity <span class="stepper"><button type="button" data-a="cap-">−</button><input data-f="capacity" type="number" min="1" max="40" value="${t.capacity}"><button type="button" data-a="cap+">+</button></span></label>
+    const stage = LIFE.indexOf(t.status === "DELAYED" ? "PLANNED" : t.status);
+    const el = document.createElement("div"); el.className = "card tedit";
+    const cells = Array.from({ length: t.capacity }, (_, i) => { const c = t.cars[i];
+      return c ? `<i class="${t.loaded > i ? "ld" : "on"}" style="--c:${paint(c.model, c.colour)}" data-tip="#${c.load_seq ?? i + 1} ${esc(c.model || "")} ${esc(c.colour || "")} · ${esc(c.vin)}"></i>` : `<i data-tip="empty position ${i + 1}"></i>`; }).join("");
+    el.innerHTML = `<div class="th"><div><div class="tbig">${esc(t.truck_id)}</div><span class="status ${esc(t.status)}">${esc(t.status.replace("_", " "))}</span>
+        <span class="muted">${t.bay ? "bay " + esc(t.bay) : ""}${t.dealer ? " · " + esc(t.dealer) : ""}</span></div><span class="grow"></span>
+        <div class="tcount"><b>${t.planned}</b><span>of ${t.capacity} cars</span></div></div>
+      <div class="cells">${cells}</div>
+      ${stage >= 0 ? `<div class="life">${LIFE.map((s, i) => `<span class="${i < stage ? "done" : i === stage ? "now" : ""}">${s.replace("_", " ").toLowerCase()}</span>`).join("")}</div>` : ""}
+      ${ed ? (room > 0 ? `<h4>Add cars <span class="muted">${room} place${room > 1 ? "s" : ""} left</span></h4>
+      <div class="addgrid">
+        <button data-a="addbest" class="primary big" title="Adds the car with the best affinity score">＋ Add best car</button>
+        <button data-a="pick" class="big" title="Click parked cars on the map, one per click">◎ Pick on map</button>
+        <button data-a="fill" class="big">Fill all ${room}</button>
+      </div>
+      <div class="row"><select data-f="model" aria-label="Model"><option value="">any model</option>${models.map((m) => `<option ${m === this.sugModel ? "selected" : ""}>${esc(m)}</option>`).join("")}</select>
+        <input data-f="vin" placeholder="or type a VIN" maxlength="17" aria-label="VIN"><button data-a="addvin">＋ Add VIN</button></div>
+      <h4>Suggested next <span class="muted">best affinity first${t.bay ? " for bay " + esc(t.bay) : ""}</span></h4><div class="sugg" data-sugg><div class="muted small">loading…</div></div>`
+      : `<div class="full">✓ Truck is full. Dispatch it, or raise the capacity below.</div>`) : ""}
+      <h4>On this truck <span class="muted">${t.cars.length} car${t.cars.length === 1 ? "" : "s"}, in load order</span></h4>
+      <div class="carlist">${t.cars.length ? t.cars.map((c) => `<div class="carrow" data-vin="${esc(c.vin)}">
+          <span class="n">${c.load_seq ?? ""}</span><span class="sw" style="background:${paint(c.model, c.colour)}"></span>
+          <span class="v"><b>${esc(c.model || "")}</b> <span>${esc(c.variant || "")} · ${esc(c.colour || "")}</span><br><span>${esc(c.vin)} · ${esc(c.slot_id || "—")} · ${esc(c.deck || "")} · ${esc(c.status || "")}</span></span>
+          <span class="acts">${ed ? `<button data-a="rm" title="Take this car off the truck">✕</button>` : ""}<button data-a="defect" title="Report a defect: the car is held and a matching car replaces it">⚠</button></span></div>`).join("")
+        : '<div class="empty">No cars yet. Use “Add best car” or “Pick on map”.</div>'}</div>
+      <div class="actions">${ed ? `<button data-a="dispatch" class="primary big go" ${t.planned ? "" : "disabled"} title="The truck drives in and the drivers load it, live in the simulation">▶ Dispatch truck</button>` : ""}
+        <button data-a="board" title="Decks, driver timeline and load sequence">▤ Show plan</button>
+        ${ed ? `<button data-a="cancel">Cancel truck</button>` : ""}
+        ${ACTIVE_T.has(t.status) && t.status !== "BROKEN" ? `<button data-a="delay">Delay…</button><button data-a="breakdown" class="danger">Breakdown…</button>` : ""}</div>
+      ${ed ? `<details class="more"><summary>Truck settings: capacity, bay, ETA, carrier, notes</summary>
+        <div class="grid2">
+        <div><span class="flbl">Capacity</span><div class="stepper"><button type="button" data-a="cap-" aria-label="One less">−</button><input data-f="capacity" type="number" min="1" max="40" value="${t.capacity}"><button type="button" data-a="cap+" aria-label="One more">+</button></div></div>
         <label>Bay <select data-f="bay"><option value="">best${!t.bay_fixed && t.bay ? " (" + esc(t.bay) + ")" : ""}</option>${this.bays.map((b) => `<option ${t.bay_fixed && t.bay === b ? "selected" : ""}>${b}</option>`).join("")}</select></label>
         <label>ETA <input data-f="eta" type="datetime-local" value="${esc(toLocal(t.eta))}"></label>
         <label>Carrier <input data-f="carrier" value="${esc(t.carrier || "")}"></label>
         <label>Dealer <input data-f="dealer" value="${esc(t.dealer || "")}"></label>
-        <label>Notes <input data-f="notes" value="${esc(t.notes || "")}"></label></div>
-      <h4>Add a car</h4>
-      <div class="addcar"><label>By VIN <input data-f="vin" placeholder="17-character VIN" maxlength="17"></label><button data-a="addvin" class="primary">＋ Add</button></div>
-      <div class="addcar"><label>Best car of a model <select data-f="model"><option value="">any model (top affinity)</option>${models.map((m) => `<option ${m === this.sugModel ? "selected" : ""}>${esc(m)}</option>`).join("")}</select></label><button data-a="addbest">＋ Add best</button></div>
-      <div class="row"><button data-a="pick" title="Click a parked car's slot on the map">◎ Pick on map</button><button data-a="fill" ${room ? "" : "disabled"}>Fill remaining ${room} by affinity</button></div>
-      <h4>Suggested next <span class="muted">(affinity${t.bay ? " at " + esc(t.bay) : ", every bay"})</span></h4><div class="sugg" data-sugg><div class="muted small">…</div></div>` : ""}
-      <h4>On this truck</h4>
-      <div class="carlist">${t.cars.length ? t.cars.map((c) => `<div class="carrow" data-vin="${esc(c.vin)}">
-          <span class="n">${c.load_seq ?? ""}</span><span class="sw" style="background:${paint(c.model, c.colour)}"></span>
-          <span class="v"><b>${esc(c.model || "")}</b> <span>${esc(c.variant || "")} · ${esc(c.colour || "")}</span><br><span>${esc(c.vin)} · ${esc(c.slot_id || "—")} · ${esc(c.deck || "")}${c.how === "manual" ? " · by VIN" : ""}</span></span>
-          <span>${ed ? `<button data-a="rm" title="Take off this truck">✕</button>` : ""}<button data-a="defect" title="Report a defect: the car is held and a matching car replaces it">⚠</button></span></div>`).join("")
-        : '<div class="empty">No cars yet: add them one by one above.</div>'}</div>
-      <div class="row wrap">${ed ? `<button data-a="dispatch" class="primary" ${t.planned ? "" : "disabled"}>Dispatch</button><button data-a="cancel">Cancel truck</button>` : ""}
-        ${ACTIVE_T.has(t.status) && t.status !== "BROKEN" ? `<button data-a="delay">Delay…</button><button data-a="breakdown" class="danger">Breakdown…</button>` : ""}</div>`;
-    const id = t.truck_id, act = async (fn) => { try { const r = await fn(); if (r && r.truck_id) { await renderTrucks(); this.show(r, false); } } catch (_) { /* toast shown */ } };
+        <label>Notes <input data-f="notes" value="${esc(t.notes || "")}"></label></div></details>` : ""}`;
+    const id = t.truck_id;
+    const act = async (fn, btn) => {
+      if (this.busy) return; this.busy = true; if (btn) btn.disabled = true;
+      try { const r = await fn(); if (r && r.truck_id) { this.show(r, false); renderTrucksSoon(); } } catch (_) { /* toast shown */ }
+      finally { this.busy = false; if (btn && btn.isConnected) btn.disabled = false; }
+    };
+    const setCap = (n) => { n = Math.max(Math.max(1, this.t.planned), Math.min(40, n)); if (n === this.t.capacity) return; act(() => PATCH(`/ops/trucks/${id}`, { capacity: n })); };
     el.addEventListener("change", (e) => {
-      const f = e.target.dataset.f; if (!f || f === "vin" || f === "model") { if (f === "model") { this.sugModel = e.target.value; this.suggest(); } return; }
-      const v = e.target.value; act(() => PATCH(`/ops/trucks/${id}`, { [f]: f === "capacity" ? +v : f === "eta" ? fromLocal(v) : v }));
+      const f = e.target.dataset.f; if (!f || f === "vin") return;
+      if (f === "model") { this.sugModel = e.target.value; this.suggest(); return; }
+      const v = e.target.value;
+      if (f === "capacity") return setCap(parseInt(v, 10) || this.t.capacity);
+      act(() => PATCH(`/ops/trucks/${id}`, { [f]: f === "eta" ? fromLocal(v) : v }));
     });
+    el.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.dataset.f === "vin") { e.preventDefault(); $("[data-a=addvin]", el).click(); } });
     el.addEventListener("click", (e) => {
-      const a = e.target.closest("[data-a]")?.dataset.a; if (!a) return;
+      const btn = e.target.closest("[data-a]"), a = btn?.dataset.a; if (!a) return;
       const vin = e.target.closest("[data-vin]")?.dataset.vin;
       if (a === "board") { $("#board").hidden = false; $("#board").classList.remove("min"); }
-      if (a === "cap-" || a === "cap+") act(() => PATCH(`/ops/trucks/${id}`, { capacity: t.capacity + (a === "cap+" ? 1 : -1) }));
-      if (a === "addvin") { const v = $("[data-f=vin]", el).value.trim(); if (!v) return toast("Type a VIN", true); act(() => POST(`/ops/trucks/${id}/cars/add`, { vin: v })); }
-      if (a === "addbest") act(() => POST(`/ops/trucks/${id}/cars/add`, { model: $("[data-f=model]", el).value || undefined }));
-      if (a === "fill") act(async () => { let r; for (let i = 0; i < room; i++) r = await POST(`/ops/trucks/${id}/cars/add`, { model: this.sugModel || undefined }); return r; });
-      if (a === "pick") setMode("pickSlotFor", async (sid) => { const d = await GET(`/ops/slots/${encodeURIComponent(sid)}`); if (!d.occupant) return toast(`${sid} is empty`, true); this.addCar({ vin: d.occupant }); });
+      if (a === "cap-" || a === "cap+") setCap(this.t.capacity + (a === "cap+" ? 1 : -1));
+      if (a === "addvin") { const v = $("[data-f=vin]", el).value.trim().toUpperCase(); if (!v) return toast("Type a VIN first", true); this.addCar({ vin: v }).then((ok) => { const i = $("#truckEdit [data-f=vin]"); if (ok && i) i.value = ""; }); }
+      if (a === "addbest") this.addCar({ model: this.sugModel || undefined }, btn);
+      if (a === "fill") act(async () => { let r; for (let i = 0; i < this.t.capacity - this.t.planned; i++) r = await POST(`/ops/trucks/${id}/cars/add`, { model: this.sugModel || undefined }); return r; }, btn);
+      if (a === "pick") this.picking ? this.stopPick() : this.startPick();
       if (a === "rm") act(() => DEL(`/ops/trucks/${id}/cars/${vin}`));
       if (a === "defect") { const why = prompt(`Defect on ${vin}:`, "scratch"); if (!why) return; act(async () => { const r = await POST("/loading/defect", { vin, defect: why }); toast(`${vin} held${r.replacement ? `; ${r.replacement.vin} replaces it` : ""}`); return GET(`/ops/trucks/${id}`); }); }
-      if (a === "dispatch") act(() => POST(`/ops/trucks/${id}/dispatch`));
+      if (a === "dispatch") act(async () => { const r = await POST(`/ops/trucks/${id}/dispatch`); toast(`${id} dispatched: watch it drive in and load (speed up with 300×)`); this.stopPick(); return r; }, btn);
       if (a === "cancel") { if (confirm(`Cancel ${id} and release its cars?`)) act(() => POST(`/ops/trucks/${id}/cancel`)); }
       if (a === "delay") { const m = prompt("Delay in minutes", "30"); if (!m) return; act(() => POST(`/ops/trucks/${id}/delay`, { minutes: +m, reason: prompt("Reason", "traffic") || "" })); }
       if (a === "breakdown") { const alt = prompt("Alternative truck id (empty = best available or a standby truck)", ""); if (alt === null) return;
@@ -123,17 +179,26 @@ const B = {
     });
     put("#truckEdit", el);
   },
-  async addCar(body) {
-    if (!this.sel) return toast("Select a truck first", true);
-    try { const r = await POST(`/ops/trucks/${this.sel}/cars/add`, body); toast(`${body.vin || "best car"} → ${this.sel} (${r.planned}/${r.capacity})`); await renderTrucks(); this.show(r, false); } catch (_) { /* toast shown */ }
+  async addCar(body, btn) {
+    if (!this.sel) { toast("Select or create a truck first (Trucks tab)", true); openAcc("trucks"); return false; }
+    if (btn) btn.disabled = true;
+    try {
+      const r = await POST(`/ops/trucks/${this.sel}/cars/add`, body);
+      const c = body.vin ? r.cars.find((x) => x.vin === body.vin) : r.cars[r.cars.length - 1];
+      toast(`＋ ${c ? `${c.model} ${c.colour} (${tail(c.vin)})` : "car"} → ${this.sel} · ${r.planned}/${r.capacity}`);
+      this.show(r, false); renderTrucksSoon(); return true;
+    } catch (_) { return false; }
+    finally { if (btn && btn.isConnected) btn.disabled = false; }
   },
   async suggest() {
     const box = $("[data-sugg]"); if (!box || !this.sel) return;
-    const d = await GET(`/ops/trucks/${this.sel}/suggest?k=12&model=${encodeURIComponent(this.sugModel)}`);
-    box.innerHTML = d.suggestions.length ? d.suggestions.map((r) => `<div class="carrow" data-vin="${esc(r.vin)}" data-tip="${esc(r.vin)} · slot ${esc(r.slot_id)} · affinity ${r.affinity}${r.bay ? " at " + esc(r.bay) : ""}">
-        <span class="sw" style="background:${paint(r.model, r.colour)}"></span><span class="v"><b>${esc(r.model)}</b> <span>${esc(r.variant || "")} · ${esc(r.colour || "")}</span><br><span>${esc(tail(r.vin))} · ${esc(r.slot_id)}${r.terms?.age != null ? "" : ""}</span></span>
-        <span class="score">${(+r.affinity).toFixed(2)}</span><button data-a="sadd" title="Add to ${esc(this.sel)}">＋</button></div>`).join("") : '<div class="empty">No loadable car' + (this.sugModel ? " of " + esc(this.sugModel) : "") + "</div>";
-    box.onclick = (e) => { const row = e.target.closest("[data-vin]"); if (!row) return; if (e.target.dataset.a === "sadd") this.addCar({ vin: row.dataset.vin }); else { const i = S.idx.get(row.querySelector(".v span:last-child")?.textContent.split(" · ")[1]); if (i != null) map.fitBounds(S.layers[i].getBounds(), { maxZoom: 20 }); } };
+    let d; try { d = await GET(`/ops/trucks/${this.sel}/suggest?k=10&model=${encodeURIComponent(this.sugModel)}`); } catch { box.innerHTML = ""; return; }
+    box.innerHTML = d.suggestions.length ? d.suggestions.map((r) => `<div class="carrow" data-vin="${esc(r.vin)}" data-slot="${esc(r.slot_id)}" data-tip="${esc(r.vin)} · slot ${esc(r.slot_id)} · affinity ${r.affinity}${r.bay ? " at " + esc(r.bay) : ""} · click the row to see it on the map">
+        <span class="sw" style="background:${paint(r.model, r.colour)}"></span><span class="v"><b>${esc(r.model)}</b> <span>${esc(r.variant || "")} · ${esc(r.colour || "")}</span><br><span>${esc(tail(r.vin))} · ${esc(r.slot_id)} · ${fmtM(r.drive_m)} to bay</span></span>
+        <span class="score">${(+r.affinity).toFixed(2)}</span><button data-a="sadd" class="primary" title="Add to ${esc(this.sel)}">＋ Add</button></div>`).join("") : '<div class="empty">No loadable car' + (this.sugModel ? " of " + esc(this.sugModel) : "") + "</div>";
+    box.onclick = (e) => { const row = e.target.closest("[data-vin]"); if (!row) return; e.stopPropagation();
+      if (e.target.closest("[data-a=sadd]")) this.addCar({ vin: row.dataset.vin }, e.target.closest("button"));
+      else { const i = S.idx.get(row.dataset.slot); if (i != null) map.fitBounds(S.layers[i].getBounds(), { maxZoom: 20 }); } };
   },
   // ------------------------------------------------------------ plan board (bottom of the stage)
   board(t) {
@@ -142,7 +207,7 @@ const B = {
       <span class="muted">${t.planned}/${t.capacity} cars · ${t.bay ? "bay " + esc(t.bay) : "no bay yet"} · ETA ${esc((t.eta || "").replace("T", " ").slice(0, 16))}${t.carrier ? " · " + esc(t.carrier) : ""}${t.dealer ? " · " + esc(t.dealer) : ""}</span>
       ${t.driver_shortage ? `<span class="status DELAYED">⚠ driver shortage: ${p.drivers_available} free, ${p.drivers_needed} wanted</span>` : ""}`;
     $("#boardActions").innerHTML = EDITABLE.has(t.status) && t.planned ? `<button class="primary" id="bDispatch">Dispatch</button>` : "";
-    $("#bDispatch")?.addEventListener("click", async () => { const r = await POST(`/ops/trucks/${t.truck_id}/dispatch`); await renderTrucks(); this.show(r, false); });
+    $("#bDispatch")?.addEventListener("click", async () => { try { const r = await POST(`/ops/trucks/${t.truck_id}/dispatch`); await renderTrucks(); this.show(r, false); } catch { /* toast shown */ } });
     $("#deck").innerHTML = deckSvg(t);
     $("#boardFacts").innerHTML = p ? [["TAT", p.tat_min + " min"], ["Picking", p.picking_min + " min"], ["Gate → bay", p.to_bay_min + " min"], ["Loaded by", p.loading_end_min + " min"],
       ["Drivers", `${t.drivers}${t.driver_shortage ? " ⚠" : ""}`], ["Walk + drive", fmtM(p.distance_m)]].map(([k, v]) => `<div class="fact"><span>${k}</span><b>${v}</b></div>`).join("")
@@ -151,7 +216,6 @@ const B = {
     put("#seq", t.cars.length ? table([["#", "load_seq"], ["Deck", (r) => `${esc(r.deck || "")} ${r.deck_pos ?? ""}`], ["VIN", (r) => `<span data-tip="${esc(r.vin)}">${esc(tail(r.vin))}</span>`],
       ["Car", (r) => `<span class="sw" style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${paint(r.model, r.colour)}"></span> ${esc(r.model || "")}`], ["Slot", "slot_id"],
       ["Driver", (r) => r.driver_id || (r.driver_slot ? "#" + r.driver_slot : "")], ["At bay", (r) => mins(r.eta_at_bay_s) + "′"], ["", (r) => esc(r.status || "")]], t.cars, (r) => showVehicle(r.vin)) : "");
-    if ($("#board").hidden) { $("#board").hidden = false; $("#board").classList.remove("min"); }
   },
   onMap(t, fly) {
     planGroup.clearLayers();

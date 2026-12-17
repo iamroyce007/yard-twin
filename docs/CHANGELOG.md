@@ -1,7 +1,33 @@
 # Changelog
 
 
-## 2026-12-17: one page, truck builder, whole-plant 3D world
+## 2026-12-17 (later): fixes from testing with `python run.py`, simpler and bigger page
+
+- **The simulator and the page now share one twin.** `python run.py` starts `python -m api.main`, which loaded the server
+  code twice: the simulator ran in one copy, while the dashboard, trucks and every control talked to a second copy that
+  never started. Symptoms: the clock and KPIs froze, 0 incoming and 0 outgoing, Dispatch jumped straight to "departed",
+  and requests failed. Fixed in `api/main.py`. A test now starts the server the same way and checks that the clock moves.
+- **Adding cars works.** The slot popup's "Add to truck" button never appeared (it checked `window.B`, which a `const` is
+  not). The truck editor was rebuilt every 4 s and wiped a VIN being typed; it now redraws only when the truck changes.
+  "Pick on map" stays on: every click on a parked car adds it, until Done or Esc. The Cars tab has "Add to truck" too.
+- **The +/− capacity buttons work.** They sat inside a `<label>`, so clicking the label pressed "−". Two quick clicks
+  counted once because the second one reused the old value.
+- **Simpler, bigger page.** The sidebar is now 7 big tabs (Overview, Trucks, Cars, Closures, Routes, Layout, More) that show
+  one section at a time, instead of nested accordions. The header has a large Start/Pause button, one-click speed buttons
+  and the simulated clock. The KPI numbers, text and buttons are larger, and the sidebar is wider. The truck builder is
+  3 steps: create (capacity stepper and dealer), add cars (Add best car, Pick on map, Fill all, model or VIN), dispatch.
+  It shows a cell per car position in its paint, and the life cycle from planned to departed.
+- The plan board collapses to a slim bar when you leave the Trucks tab or change view, so it no longer covers the 3D view.
+  The map opens framed on the yard. The bay labels no longer overlap.
+- Errors are explained: a refused action says which role is needed and where to change it (More tab). The default role
+  is admin, for one-person use. A request without a layout to `POST /ops/layout/diff` returns 400, not 500.
+- Checked end to end against a running `python run.py`: 77 checks over the MVP list (closures, routes, lane rules, VIN,
+  ledger, vehicles, trucks one by one, dispatch through the simulation to DEPARTED, breakdown mid-loading, drivers,
+  conflicts, audit, RBAC, layout editor, live/demo mode switch). All pass.
+
+
+## 2026-12-17
+: one page, truck builder, whole-plant 3D world
 
 - **One server, one page** at `/` (ui/). It replaces the five separate pages: the 2D map, `/3d`, `/loading`, `/ops` and the
   annotator on 8010, which is now optional with `run.py --annotator`. The page has a live KPI strip, Map/Split/3D views, and

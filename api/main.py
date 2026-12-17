@@ -981,8 +981,12 @@ def main():
     import uvicorn
     import os
     port = int(os.environ.get("PORT") or config().get("api", {}).get("port", 8000))
-    uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
+    # by import string, so the server, the ops layer (`from api.main import live`) and the simulator all share ONE
+    # module and ONE running twin; `uvicorn.run(app)` under `python -m api.main` would load a second copy
+    uvicorn.run("api.main:app", host="127.0.0.1", port=port, log_level="warning")
 
 
 if __name__ == "__main__":
+    import sys as _sys
+    _sys.modules.setdefault("api.main", _sys.modules["__main__"])
     main()

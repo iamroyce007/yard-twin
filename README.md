@@ -30,18 +30,20 @@ python run.py --build      # builds what is missing, then starts everything
 
 **One server, one page: http://127.0.0.1:8020**
 
-- Top: twin clock, pause and speed, demo/live badge, view switch (**Map**, **Split**, **3D**), undo and redo, user and role.
+- Top: a big **Start / Pause** button, speed buttons (1× to 600×), the simulated plant clock, the demo/live badge,
+  the view switch (**Map**, **Split**, **3D**), undo and redo.
 - Live KPI strip: cars in the yard, incoming and outgoing today, trucks in the yard, trucks loading, free drivers,
   free slots and occupancy, truck turnaround, closures and alerts. It refreshes every 2 s.
 - Stage: the 2D map (slots coloured live, moving cars, trucks, paths, closures) and the reconstructed 3D world of
   the whole plant (assembly halls, test track, yard, roads, trees, shadows), side by side in Split. The plan board
-  for the selected truck opens at the bottom: carrier decks, driver timeline and load sequence.
-- Sidebar, collapsible sections: Live overview · Trucks & loading (add trucks one by one, any capacity, then cars
-  one by one) · Vehicles · Closures & capacity · Routes & lane rules · Layout editor (GIS) · Drivers · Conflicts,
-  moves & audit · Simulation & mode.
+  for the selected truck sits at the bottom: carrier decks, driver timeline and load sequence (▴ opens it).
+- Sidebar, 7 tabs: **Overview** · **Trucks** (1 create a truck of any capacity, 2 add its cars one by one: Add best car,
+  Pick on map, a model or a VIN, 3 Dispatch and watch it load) · **Cars** · **Closures** · **Routes** · **Layout** (GIS
+  editor) · **More** (simulation, mode, user and role, drivers, conflicts and audit).
 
 The old addresses `/ops`, `/loading` and `/3d` open the same page. The raw annotation editor is optional:
-`python run.py --annotator` (port 8010). `make run` does the same; Windows needs no make. `python -m pytest` runs the 145 tests.
+`python run.py --annotator` (port 8010). `make run` does the same; Windows needs no make. `python -m pytest` runs the 147 tests.
+With the server running, `python tools/audit_live.py` checks the MVP list end to end over HTTP (PASS / FAIL per item).
 
 ## Results (synthetic demand, 30 days; details in reports/)
 

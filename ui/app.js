@@ -26,11 +26,18 @@ async function api(method, url, body, raw) {
   if (!r.ok) {
     const det = d.detail;
     const msg = typeof det === "string" ? det : det?.message ? det.message + (det.issues ? ": " + det.issues.slice(0, 3).map((i) => i.text).join("; ") : "") : JSON.stringify(det || d).slice(0, 300);
-    toast(`${r.status}: ${msg}`, true, 6000);
-    throw new Error(msg);
+    const nice = r.status === 403 ? `Not allowed for role "${$("#role").value}": ${msg}. Change the role under More → Simulation, mode & user.`
+      : r.status >= 500 ? `Server problem (${r.status}): ${msg || "see the server window"}` : msg;
+    toast(nice, true, 7000);
+    const err = new Error(msg); err.toasted = true; throw err;
   }
   return d;
 }
+// a refused request already showed its message; anything else unexpected is shown once instead of failing silently
+window.addEventListener("unhandledrejection", (e) => {
+  if (e.reason?.toasted) { e.preventDefault(); return; }
+  if (e.reason instanceof TypeError && /fetch/i.test(e.reason.message)) { e.preventDefault(); toast("Server not reachable: is python run.py still running?", true, 6000); }
+});
 const GET = (u) => api("GET", u);
 const POST = (u, b) => api("POST", u, b ?? {});
 const PUT = (u, b) => api("PUT", u, b ?? {});
@@ -103,7 +110,7 @@ async function initMap() {
     else if (f.geometry.type === "Point") {
       const lab = f.properties.bay_id || f.properties.gate_id || k;
       const m = L.circleMarker(ll(f.geometry.coordinates), { radius: 7, color: k === "obl_bay" ? "#ff7f0e" : k === "entry_gate" ? "#3fb950" : "#f85149", weight: 2, fillOpacity: 0.8 })
-        .bindTooltip(`${k.replace("_", " ")} ${lab}`, { permanent: k !== "stop_1" && k !== "inspection_point", direction: "top", className: "" });
+        .bindTooltip(k === "obl_bay" ? lab : `${k.replace("_", " ")} ${lab}`, { permanent: k !== "stop_1" && k !== "inspection_point", direction: k === "obl_bay" ? "bottom" : "top", className: k === "obl_bay" ? "baylbl" : "" });
       staticGroup.addLayer(m);
     }
   }
@@ -118,6 +125,8 @@ async function initMap() {
     p.on("click", (e) => onSlotClick(i, e));
     S.layers.push(p); liveGroup.addLayer(p);
   });
+  const yb = L.latLngBounds(S.layers.filter((_, i) => i % 7 === 0).map((l) => l.getBounds().getCenter()));
+  if (yb.isValid()) map.fitBounds(yb.pad(0.04));
   map.on("click", () => { if (mode === null) map.closePopup(); });
   initBoxSelect();
   map.on("pm:create", onPmCreate);
@@ -202,13 +211,23 @@ function connectWS() {
   ws.onclose = () => setTimeout(connectWS, 2000);
 }
 let alertDirty = false;
+let statusSeq = 0;
+function showPlay(s) {
+  const run = s.running && !s.paused, pb = $("#btnPause");
+  pb.textContent = run ? "❚❚  Pause" : s.running ? "▶  Resume" : "▶  Start"; pb.classList.toggle("running", run);
+  pb.title = run ? "Pause the simulation" : "Run the simulation";
+  $("#clockSub").textContent = run ? `simulated time · running ${s.speed}× faster than real` : s.running ? "simulated time · paused" : "simulated time · stopped";
+  const o = [...$("#speed").options].find((x) => +x.value === +s.speed); if (o) $("#speed").value = o.value;
+  $$("#speedSeg button").forEach((b) => b.classList.toggle("on", +b.dataset.speed === +s.speed));
+}
 async function pollStatus() {
   try {
+    const seq = ++statusSeq;
     const s = await GET("/ops/status");
+    if (seq !== statusSeq) return;            // a newer request (or a click) already updated the controls
     statusData = s; clock = s.clock;
     setClock(s.clock);
-    $("#btnPause").textContent = !s.running || s.paused ? "▶" : "⏸"; $("#btnPause").title = !s.running ? "Start the twin" : s.paused ? "Resume" : "Pause";
-    if (document.activeElement !== $("#speed")) { const o = [...$("#speed").options].find((x) => +x.value === +s.speed); if (o) $("#speed").value = o.value; }
+    showPlay(s);
     const mb = $("#modeBadge"); mb.textContent = s.mode === "live" ? "LIVE operations" : "Demo simulation"; mb.className = "badge " + s.mode;
     const sl = s.slots;
     $("#simInfo").innerHTML = `<span>Twin</span><span>${s.running ? (s.paused ? "paused" : `running at ${s.speed}×`) : "stopped"}</span><span>Mode</span><span>${esc(s.mode)}</span>
@@ -230,7 +249,7 @@ async function onSlotClick(i, e) {
     ${d.closed ? '<br><b class="bad">closed</b> ' + d.closures.map((c) => esc(c.id)).join(", ") : ""}${d.cut_off ? '<br><b class="warn">no route under current closures</b>' : ""}
     ${!d.base_usable ? '<br><span class="muted">not usable (unreachable / overlap)</span>' : ""}
     <br>${d.dist_to_obl_m ?? "—"} m to the bays<br>
-    ${d.occupant && window.B && B.sel ? `<button data-act="truck" class="primary">＋ Add to ${esc(B.sel)}</button>` : ""}
+    ${d.occupant && B.sel ? `<button data-act="truck" class="primary">＋ Add to ${esc(B.sel)}</button>` : ""}
     <button data-act="close">Close slot…</button><button data-act="sel">Select</button><button data-act="zone">Zone ${esc(d.zone_id)}</button>`;
   const pop = L.popup().setLatLng(e.latlng).setContent(html).openOn(map);
   const el = pop.getElement();
@@ -253,7 +272,14 @@ function setMode(m, cb) {
   mode = m; pickCallback = cb || null;
   $("#pickSlots").classList.toggle("on", m === "pickSlots"); $("#pickLane").classList.toggle("on", m === "pickLane");
   map.getContainer().style.cursor = m ? "crosshair" : "";
-  if (m === "pickSlotFor") toast("Click a slot on the map");
+  if (m === "pickSlotFor" && !B.picking) banner("Click a slot on the map", () => setMode(null));
+  if (!m && !B.picking) banner(null);
+}
+
+// a bar across the top of the map while a pick mode is on
+function banner(text, onDone) {
+  const b = $("#mapBanner"); if (!text) { b.hidden = true; return; }
+  $("#mapBannerText").innerHTML = text; b.hidden = false; $("#mapBannerDone").onclick = () => { b.hidden = true; onDone?.(); };
 }
 
 // ============================================================================ closures
@@ -602,6 +628,7 @@ async function showVehicle(vin) {
     <span>Truck</span><span>${esc(v.truck_id || "—")}</span><span>In yard</span><span>${v.age_days} days (since ${esc(v.entry_ts?.replace("T", " "))})</span>
     <span>Category</span><span>${esc(v.category || "general")}</span><span>3D model</span><span>${v.asset ? `<a href="${v.asset.url}" target="_blank">${esc(v.asset.asset_id)}</a> (${esc(v.asset.scope)})` : "catalogue default"}</span>
     ${v.defect ? `<span>Defect</span><span class="bad">${esc(v.defect)}</span>` : ""}${v.notes ? `<span>Notes</span><span>${esc(v.notes)}</span>` : ""}</div>
+    ${B.sel && v.status === "PARKED" && !v.truck_id ? `<div class="row"><button data-a="totruck" class="primary big">＋ Add to truck ${esc(B.sel)}</button></div>` : ""}
     <div class="row wrap"><button data-a="assign">Move to slot…</button><button data-a="pref">Preferred slot…</button><button data-a="route">Route to exit</button>
     <button data-a="out">Retrieve out</button><button data-a="edit">Edit</button><button data-a="del" class="danger">Remove</button>
     <label class="btn">Upload 3D model<input type="file" accept=".glb,.gltf" data-a="glb" hidden></label><button data-a="hist">History</button></div>
@@ -612,7 +639,8 @@ async function showVehicle(vin) {
   else recs.innerHTML = '<div class="sub">—</div>';
   el.addEventListener("click", async (ev) => {
     const a = ev.target.dataset.a; if (!a || a === "glb") return;
-    if (a === "assign") setMode("pickSlotFor", (sid) => moveVehicle(vin, sid));
+    if (a === "totruck") { await B.addCar({ vin }); showVehicle(vin); }
+    else if (a === "assign") setMode("pickSlotFor", (sid) => moveVehicle(vin, sid));
     else if (a === "pref") setMode("pickSlotFor", async (sid) => { const d = await POST(`/ops/vehicles/${vin}/preferred`, { slot_id: sid }); toast(d.note || `Preferred slot ${sid} set`); showVehicle(vin); });
     else if (a === "route" || a === "out") {
       const d = await POST(`/ops/vehicles/${vin}/retrieve`, { to: "exit", execute: a === "out" && confirm(`Take ${vin} out of the yard (ledger debit)?`) });
@@ -742,23 +770,37 @@ async function auditLog() {
 
 // ============================================================================ accordion sidebar + wiring
 const ACC = { closures: "closures", lanes: "lanes", layout: "layout", vehicles: "vehicles", loading: "trucks", trucks: "trucks", drivers: "drivers", audit: "audit", overview: "overview", sim: "sim" };
+// the sidebar shows ONE tab at a time; "more" holds simulation, drivers and the audit log
+const TABS = { overview: ["overview"], trucks: ["trucks"], vehicles: ["vehicles"], closures: ["closures"], lanes: ["lanes"], layout: ["layout"], more: ["sim", "drivers", "audit"] };
+let curTab = "overview";
+function tabOf(acc) { return Object.keys(TABS).find((t) => TABS[t].includes(acc)) || "overview"; }
 function accOpen(name) { return $(`#acc-${ACC[name] || name}`)?.open; }
+function selectTab(tab) {
+  if (tab !== "trucks" && curTab === "trucks") minBoard();
+  curTab = tab; document.body.dataset.tab = tab;
+  $$("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
+  for (const [t, accs] of Object.entries(TABS)) for (const a of accs) { const d = $(`#acc-${a}`); if (d && d.open !== (t === tab)) d.open = t === tab; }
+  $("#side").scrollTop = 0;
+}
 function openAcc(name, scroll = true) {
-  const d = $(`#acc-${ACC[name] || name}`); if (!d) return;
-  if (!d.open) d.open = true;
-  if (scroll) setTimeout(() => d.scrollIntoView({ behavior: "smooth", block: "start" }), 30);
+  const acc = ACC[name] || name; const tab = tabOf(acc);
+  if (tab !== curTab) selectTab(tab);
+  const d = $(`#acc-${acc}`); if (d && scroll && tab === "more") setTimeout(() => d.scrollIntoView({ behavior: "smooth", block: "start" }), 30);
 }
 const showTab = (name) => openAcc(name);
 function onAccToggle(name, open) {
   if (!open) { if (name === "layout") edExit(); return; }
   if (name === "trucks") { renderTrucks(); if (!affSettings) loadAffinity(); }
+  if (name === "vehicles" && !$("#vResults").innerHTML) searchVehicles().catch(() => {});
   if (name === "drivers") renderDrivers();
   if (name === "audit") { scanConflicts(); activeMoves(); auditLog(); }
 }
 function wire() {
   $$("details.acc").forEach((d) => d.addEventListener("toggle", () => onAccToggle(d.id.slice(4), d.open)));
-  $("#role").value = localStorage.getItem("ops.role") || "planner"; $("#user").value = localStorage.getItem("ops.user") || "operator1";
-  $("#role").addEventListener("change", () => localStorage.setItem("ops.role", $("#role").value));
+  $$("details.acc > summary").forEach((sm) => sm.addEventListener("click", (e) => e.preventDefault()));   // tabs drive them
+  $$("#tabs button").forEach((b) => b.addEventListener("click", () => { selectTab(b.dataset.tab); history.replaceState(null, "", "#" + b.dataset.tab); }));
+  $("#role").value = localStorage.getItem("yt.role") || "admin"; $("#user").value = localStorage.getItem("ops.user") || "operator1";
+  $("#role").addEventListener("change", () => localStorage.setItem("yt.role", $("#role").value));
   $("#user").addEventListener("change", () => localStorage.setItem("ops.user", $("#user").value));
   $("#modeBtn").addEventListener("click", async () => {
     const to = statusData?.mode === "live" ? "demo" : "live";
@@ -876,8 +918,9 @@ addEventListener("message", (e) => {
   if (m.type === "select" && m.vin && m.vin.length === 17) showVehicle(m.vin);
   if (m.type === "look") $$("#look3d button").forEach((b) => b.classList.toggle("on", b.dataset.look === m.look));
 });
+function minBoard() { if (!$("#board").hidden) { $("#board").classList.add("min"); $("#boardMin").textContent = "▴"; } }
 function setView(v) {
-  $("#main").className = "v-" + v;
+  $("#main").className = "v-" + v; minBoard();
   $$("#viewSeg button").forEach((b) => b.classList.toggle("on", b.dataset.view === v));
   if (v !== "map" && !frame3d) { frame3d = $("#view3d"); frame3d.src = "/3d/app/index.html?embed=1"; }
   localStorage.setItem("yt.view", v);
@@ -907,6 +950,7 @@ async function pollDash() {
   kpi("kTat", t.tat_mean_min == null ? "—" : t.tat_mean_min.toFixed(0) + " min", t.tat_p90_min == null ? "no trucks finished yet" : `P90 ${t.tat_p90_min.toFixed(0)} min`);
   kpi("kClos", `${d.closures.active} · ${d.alerts.last_hour}`, `${d.closures.scheduled} scheduled · ${d.alerts.high ? `<span class="bad">${d.alerts.high} high</span>` : "0 high"} last hour`);
   $("#bClosures").textContent = d.closures.active ? `${d.closures.active} active` : "";
+  $("#tbClos").textContent = d.closures.active || "";
   $("#bDrivers").textContent = `${dr.free} free`;
   $("#bVehicles").textContent = fmtN(c.in_yard);
   if (accOpen("overview")) renderOverview(d);
@@ -972,11 +1016,19 @@ function wireTop() {
   $$("#cam3d button").forEach((b) => b.addEventListener("click", () => { post3d({ type: "view", view: b.dataset.cam }); $$("#cam3d button").forEach((x) => x.classList.toggle("on", x === b)); }));
   $("#home3d").addEventListener("click", () => post3d({ type: "home" }));
   $("#btnPause").addEventListener("click", async () => {
+    statusSeq++;
     const s = await GET("/sim/status");
-    if (!s.running) await POST("/sim/start", { speed: +$("#speed").value }); else await POST(s.paused ? "/sim/resume" : "/sim/pause");
-    pollStatus();
+    const r = !s.running ? await POST("/sim/start", { speed: +$("#speed").value }) : await POST(s.paused ? "/sim/resume" : "/sim/pause");
+    statusSeq++; showPlay({ running: r.running ?? true, paused: !!r.paused, speed: r.speed ?? s.speed });
   });
   $("#speed").addEventListener("change", () => POST("/sim/speed", { speed: +$("#speed").value }).then(pollStatus));
+  $$("#speedSeg button").forEach((b) => b.addEventListener("click", async () => {
+    $$("#speedSeg button").forEach((x) => x.classList.toggle("on", x === b)); $("#speed").value = b.dataset.speed;
+    statusSeq++;
+    const s = await GET("/sim/status");
+    if (!s.running) await POST("/sim/start", { speed: +b.dataset.speed }); else { await POST("/sim/speed", { speed: +b.dataset.speed }); if (s.paused) await POST("/sim/resume"); }
+    statusSeq++; showPlay({ running: true, paused: false, speed: +b.dataset.speed });
+  }));
   $("#policy").addEventListener("change", async () => { if (!confirm("Restart the simulation with this allocation policy?")) return; await POST("/sim/start", { policy: $("#policy").value, speed: +$("#speed").value, restart: true }); location.reload(); });
   $("#showCars").addEventListener("change", () => movers.forEach((mk, k) => { if (!k.startsWith("truck:")) $("#showCars").checked ? moverGroup.addLayer(mk) : moverGroup.removeLayer(mk); }));
   $("#showPaths").addEventListener("change", () => ($("#showPaths").checked ? pathGroup.addTo(map) : map.removeLayer(pathGroup)));
@@ -1004,7 +1056,6 @@ async function listDefects() {
 // ============================================================================ start
 (async function main() {
   wire(); wireTop();
-  $("#role").value = localStorage.getItem("ops.role") || "planner";
   origin = await (await fetch("/3d/data/scene_origin.json")).json().catch(() => null);
   await initMap();
   const st = await GET("/ops/status"); statusData = st;
@@ -1016,7 +1067,7 @@ async function listDefects() {
   setInterval(() => { if (accOpen("trucks")) renderTrucks(); }, 4000);
   connectWS();
   setView(new URLSearchParams(location.search).get("view") || localStorage.getItem("yt.view") || "map");
-  const h = location.hash.slice(1); if (h) openAcc(h);
+  const h = location.hash.slice(1); selectTab(TABS[h] ? h : tabOf(ACC[h] || h || "overview"));
   if (accOpen("trucks")) { renderTrucks(); loadAffinity(); }
   listDefects().catch(() => {});
 })();

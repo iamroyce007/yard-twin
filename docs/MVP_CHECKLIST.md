@@ -117,8 +117,8 @@ The design is described in [OPS.md](OPS.md); the console is at `/ops`.
 
 | Item | Status | Where / note |
 |---|---|---|
-| Dashboard | **Done** | `/ops` console, linked with the 2D map (KPIs) and the 3D view. |
-| Unified platform | **Done** | `/ops` console, linked with the 2D map (KPIs) and the 3D view. |
+| Dashboard | **Done** | The one page at `/`: live KPI strip, Overview tab, 2D map and 3D view on one port. |
+| Unified platform | **Done** | The one page at `/`: live KPI strip, Overview tab, 2D map and 3D view on one port. |
 | 2D/3D sync | **Done** | Closures and lane rules show in 2D and 3D and refresh on every change; publishing a layout reloads both. |
 | Real-time updates | **Done** | WebSocket `/live`. |
 | APIs | **Done** | `/ops/*` (66 endpoints) plus the existing API. |
@@ -195,7 +195,7 @@ The design is described in [OPS.md](OPS.md); the console is at `/ops`.
 | Audit history | **Done** | Every write, with user and role. |
 | Import / export | **Done** | Bundle of layout and overlay. |
 | Role-based permissions | **Done** (prototype identity) | viewer < operator < planner < admin, checked on every write. Identity is the `X-Role` header or a static token table, not SSO. |
-| All in one GIS editor | **Done** | `/ops`. |
+| All in one GIS editor | **Done** | Layout tab of the one page at `/`. |
 
 ## Follow-up request (2026-12-17): one page, any truck size, whole-plant 3D, live dashboard
 
@@ -207,4 +207,7 @@ The design is described in [OPS.md](OPS.md); the console is at `/ops`.
 | Full picture of the plan | **Done** | plan board (decks, driver timeline, load sequence, TAT, drivers), slots on the map, bay in 3D |
 | Live dashboard (trucks, cars in yard, incoming, outgoing, drivers, slots, TAT, alerts) | **Done** | KPI strip + Live overview; `GET /ops/dashboard` |
 | Clean 3D reconstruction of the whole plant | **Done** | `python -m recon.world`, Clean look in 3D (ASSUMPTIONS W1–W4) |
-| All manual modifications in the sidebar | **Done** | every control from the old console, loading page and 2D page lives in the sidebar |
+| All manual modifications in the sidebar | **Done** | every control from the old console, loading page and 2D page lives in the sidebar, now 7 big tabs |
+| Runs correctly when started with `python run.py` | **Done** | one twin shared by the simulator and the page (fixed; `test_started_like_run_py_is_one_live_twin`) |
+| Simple to use: big Start/Pause, speed buttons, 3-step truck builder, Pick on map stays on | **Done** | header, Trucks tab |
+| Whole list checked end to end on a running server | **Done** | `python tools/audit_live.py`: 77 checks, all pass |

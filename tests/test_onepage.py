@@ -1,5 +1,6 @@
 """The one page (/) and what it needs: old pages redirect there, the truck builder (trucks and cars one at a
 time, any capacity), the live dashboard, multi-stop routes, the any-capacity deck plan and the 3D world file."""
+import os
 import json
 
 import pytest
@@ -103,3 +104,42 @@ def test_world_file():
     assert (DATA / "3d" / w["ground"]["path"]).exists()
     assert len(w["buildings"]) > 50 and all(b["z"] > 0 for b in w["buildings"])
     assert w["roads"] and w["trees"]
+
+
+def test_started_like_run_py_is_one_live_twin():
+    """`python run.py` starts `python -m api.main`. The ops layer, the dashboard and the simulator must share ONE
+    running twin: before the fix the module was loaded twice and the dashboard clock never moved."""
+    import socket
+    import subprocess
+    import sys
+    import time
+    import urllib.request
+    from pathlib import Path
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    root = Path(__file__).resolve().parents[1]
+    env = dict(os.environ, PORT=str(port), PYTHONIOENCODING="utf-8")
+    p = subprocess.Popen([sys.executable, "-m", "api.main"], cwd=root, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    get = lambda u: json.loads(urllib.request.urlopen(f"http://127.0.0.1:{port}{u}", timeout=30).read())  # noqa: E731
+    try:
+        t0 = time.time()
+        while True:
+            try:
+                s1 = get("/ops/status")
+                break
+            except Exception:  # noqa: BLE001
+                assert time.time() - t0 < 180 and p.poll() is None, "server did not start"
+                time.sleep(1)
+        time.sleep(3)
+        s2 = get("/ops/status")
+        assert s2["running"] and s2["clock"] > s1["clock"], (s1["clock"], s2["clock"])
+        assert get("/sim/status")["sim_time"][:16] >= s2["clock"][:16]
+    finally:
+        p.terminate()
+        p.wait(timeout=20)
+
+
+def test_layout_diff_needs_a_layout(client):
+    r = client.post("/ops/layout/diff", headers={"X-Role": "viewer"}, json={})
+    assert r.status_code == 400

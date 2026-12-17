@@ -1106,6 +1106,8 @@ def layout_validate(request: Request, body: dict = Body(default={})):
 @router.post("/layout/diff")
 def layout_diff(request: Request, body: dict = Body(...)):
     require(request, "view")
+    if not isinstance(body.get("fc"), dict):
+        raise HTTPException(400, "send the edited layout as {\"fc\": FeatureCollection}")
     return LAY.diff(LAY.load(), body["fc"])
 
 

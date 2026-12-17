@@ -11,25 +11,24 @@
 <body>
 <!-- ============================================================ top bar -->
 <header id="top">
-  <div class="brand"><span class="logo" aria-hidden="true"></span>Yard Twin <span class="muted">Oragadam</span></div>
-  <div class="simctl" title="Twin clock and speed">
-    <span id="clock" class="mono">—</span>
-    <button id="btnPause" class="icon" title="Pause / resume the twin">⏸</button>
-    <select id="speed" title="Simulation speed"><option value="1">1×</option><option value="10">10×</option><option value="60" selected>60×</option><option value="120">120×</option><option value="300">300×</option><option value="600">600×</option></select>
+  <div class="brand"><span class="logo" aria-hidden="true"></span>Yard Twin <span class="muted">Renault Nissan · Oragadam</span></div>
+  <div class="simctl" aria-label="Simulation">
+    <button id="btnPause" class="play" title="Start / pause the simulation">▶  Start</button>
+    <div class="seg" id="speedSeg" role="group" aria-label="Simulation speed">
+      <button data-speed="1" title="Real time">1×</button><button data-speed="10">10×</button><button data-speed="60">60×</button><button data-speed="300">300×</button><button data-speed="600">600×</button>
+    </div>
+    <select id="speed" hidden aria-hidden="true"><option value="1">1×</option><option value="10">10×</option><option value="60" selected>60×</option><option value="120">120×</option><option value="300">300×</option><option value="600">600×</option></select>
+    <div class="clockbox"><span id="clock" class="mono">—</span><span id="clockSub" class="muted">simulated plant time</span></div>
+    <span id="modeBadge" class="badge">—</span>
   </div>
-  <span id="modeBadge" class="badge">—</span>
   <div class="grow"></div>
-  <div class="seg" id="viewSeg" role="tablist" aria-label="Main view">
-    <button data-view="map" class="on" title="2D map (Leaflet)">Map</button>
-    <button data-view="split" title="2D and 3D side by side">Split</button>
-    <button data-view="3d" title="3D world">3D</button>
+  <div class="seg big" id="viewSeg" role="tablist" aria-label="Main view">
+    <button data-view="map" class="on" title="2D satellite map">🗺 Map</button>
+    <button data-view="split" title="2D and 3D side by side">◫ Split</button>
+    <button data-view="3d" title="3D world">⬢ 3D</button>
   </div>
-  <button id="undoBtn" class="icon" title="Undo last overlay change (closures, lane rules, capacities)">↶</button>
+  <button id="undoBtn" class="icon" title="Undo last change to closures, lane rules or capacities">↶</button>
   <button id="redoBtn" class="icon" title="Redo">↷</button>
-  <div class="who">
-    <input id="user" size="8" value="operator1" aria-label="User" title="User name written to the audit log">
-    <select id="role" aria-label="Role" title="Role (viewer / operator / planner / admin)"><option>viewer</option><option>operator</option><option selected>planner</option><option>admin</option></select>
-  </div>
 </header>
 
 <!-- ============================================================ live KPI strip -->
@@ -53,6 +52,7 @@
       <div class="ctl3d"><div class="seg" id="look3d"><button data-look="clean" class="on">Clean</button><button data-look="photo">Photo</button></div>
         <div class="seg" id="cam3d"><button data-cam="orbit" class="on">Orbit</button><button data-cam="top">Top</button><button data-cam="chase">Chase</button><button data-cam="fsd">FSD</button></div>
         <button id="home3d" title="Whole plant">⌂</button></div></div>
+    <div id="mapBanner" hidden><span id="mapBannerText"></span><button id="mapBannerDone" class="primary">Done</button></div>
     <div id="mapLegend" class="legend">
       <span><i style="background:#3f6fb5"></i>occupied</span><span><i style="background:#f3c766"></i>reserved</span><span><i style="background:#c9e7c6"></i>free</span>
       <span><i style="background:#f85149"></i>closed</span><span><i style="background:#bc8cff"></i>cut off</span><span><i class="dot" style="background:#2ec4b6"></i>moving car</span><span><i class="dot" style="background:#ff7f0e"></i>truck</span>
@@ -73,6 +73,15 @@
   <aside id="side">
     <form id="search" class="searchbar" autocomplete="off"><input id="q" placeholder="Search VIN or slot…  (/)" aria-label="Search VIN or slot"><button class="primary">Go</button></form>
     <div id="found"></div>
+    <nav id="tabs" role="tablist" aria-label="Sections">
+      <button data-tab="overview" class="on">◷<span>Overview</span></button>
+      <button data-tab="trucks">⛟<span>Trucks</span><em id="tbTrucks"></em></button>
+      <button data-tab="vehicles">◉<span>Cars</span></button>
+      <button data-tab="closures">⛔<span>Closures</span><em id="tbClos"></em></button>
+      <button data-tab="lanes">⇄<span>Routes</span></button>
+      <button data-tab="layout">✎<span>Layout</span></button>
+      <button data-tab="more">⚙<span>More</span></button>
+    </nav>
 
     <!-- ---------------------------------------------------- overview -->
     <details class="acc" id="acc-overview" open>
@@ -90,23 +99,29 @@
     </details>
 
     <!-- ---------------------------------------------------- trucks & loading -->
-    <details class="acc" id="acc-trucks" open>
+    <details class="acc" id="acc-trucks">
       <summary><span class="ic">⛟</span>Trucks &amp; loading<span class="badge" id="bTrucks"></span></summary>
       <div class="body">
-        <div class="sub">Add trucks one at a time, any capacity, then add cars one at a time: suggested by affinity, best of a model, a typed VIN or a slot clicked on the map. The plan (decks, drivers, timeline, TAT) updates with every car.</div>
-        <form id="newTruck" class="card soft">
-          <div class="grid3">
-            <label>Truck id <input name="truck_id" placeholder="auto"></label>
-            <label>Capacity <span class="stepper"><button type="button" data-step="-1">−</button><input name="capacity" type="number" min="1" max="40" value="7"><button type="button" data-step="1">+</button></span></label>
-            <label>Bay <select name="bay" class="bays"><option value="">best for its cars</option></select></label>
-            <label>ETA <input name="eta" type="datetime-local"></label>
-            <label>Carrier <input name="carrier" placeholder="carrier"></label>
-            <label>Dealer <input name="dealer" placeholder="dealer"></label>
+        <div class="steps"><span><b>1</b> Create a truck</span><span><b>2</b> Add its cars one by one</span><span><b>3</b> Dispatch</span></div>
+        <form id="newTruck" class="card hero">
+          <div class="nt">
+            <div class="field"><span class="flbl">Capacity (cars)</span>
+              <div class="stepper big"><button type="button" data-step="-1" aria-label="One car less">−</button><input name="capacity" type="number" min="1" max="40" value="7" aria-label="Capacity"><button type="button" data-step="1" aria-label="One car more">+</button></div></div>
+            <div class="field grow"><span class="flbl">Dealer (optional)</span><input name="dealer" placeholder="e.g. Chennai Central"></div>
+            <button class="primary big">＋ Create truck</button>
           </div>
-          <div class="row"><button class="primary">＋ Add truck</button><span class="muted small">capacity 1–40: car carrier, flatbed or a single car</span></div>
+          <details class="more"><summary>More options: truck id, bay, ETA, carrier</summary>
+            <div class="grid2">
+              <label>Truck id <input name="truck_id" placeholder="automatic"></label>
+              <label>Bay <select name="bay" class="bays"><option value="">best for its cars</option></select></label>
+              <label>ETA <input name="eta" type="datetime-local"></label>
+              <label>Carrier <input name="carrier" placeholder="carrier company"></label>
+            </div>
+          </details>
         </form>
         <div id="truckList" class="trucks"></div>
         <div id="truckEdit"></div>
+        <h4 class="adv">Advanced</h4>
         <details class="sub-acc"><summary>Quick plan: let affinity fill a whole truck</summary>
           <div class="grid3">
             <label>Cars <input id="nCars" type="number" min="1" max="40" value="7"></label>
@@ -152,9 +167,9 @@
           <select name="sort"><option value="age">oldest first</option><option value="distance">nearest bay</option><option value="vin">VIN</option></select>
           <button class="primary">Search</button>
         </form>
-        <div id="vFacets" class="sub"></div>
-        <div id="vResults"></div>
+        <div class="sub">Click a car to see it on the map; with a truck selected, add it to that truck.</div><div id="vFacets" class="sub"></div>
         <div id="vDetail"></div>
+        <div id="vResults"></div>
         <details class="sub-acc"><summary>Add a vehicle (VIN allocation)</summary>
           <form id="vAdd" class="grid2">
             <label>VIN <span class="row"><input name="vin" value="auto"><button type="button" id="vAlloc" title="Allocate a new VIN">New</button></span></label>
@@ -274,6 +289,34 @@
       </div>
     </details>
 
+    <!-- ---------------------------------------------------- simulation -->
+    <details class="acc" id="acc-sim">
+      <summary><span class="ic">⚙</span>Simulation, mode &amp; user</summary>
+      <div class="body">
+        <div class="kv" id="simInfo"></div>
+        <div class="grid2">
+          <label>User (written to the audit log) <input id="user" value="operator1"></label>
+          <label>Role <select id="role"><option>viewer</option><option>operator</option><option>planner</option><option selected>admin</option></select></label>
+        </div>
+        <div class="grid2">
+          <label>Allocation policy <select id="policy"><option value="optimised">optimised</option><option value="baseline">baseline (nearest free)</option></select></label>
+          <label>Operating mode <button id="modeBtn" title="Demo simulation ↔ live operations (admin)">Switch…</button></label>
+        </div>
+        <details class="sub-acc"><summary>What-if run (fast, in the background)</summary>
+          <form id="whatif" class="grid3">
+            <label>Outbound drivers <input name="drivers_outbound" type="number"></label>
+            <label>Inbound drivers <input name="drivers_inbound" type="number"></label>
+            <label>Truck capacity <input name="truck_capacity" type="number"></label>
+            <label>Days <input name="days" type="number" value="1" step="0.5"></label>
+            <label>w1 dist <input name="w1" type="number" step="0.1"></label><label>w2 age <input name="w2" type="number" step="0.1"></label>
+            <label>w3 type <input name="w3" type="number" step="0.1"></label><label>w4 block <input name="w4" type="number" step="0.1"></label>
+            <button class="primary">Run</button>
+          </form>
+          <div id="wiStatus" class="sub"></div><div id="wiResult"></div>
+        </details>
+        <div class="sub">Raw APIs: <a href="/docs" target="_blank">/docs</a> · standalone 3D: <a href="/3d/app/index.html" target="_blank">/3d/app</a></div>
+      </div>
+    </details>
     <!-- ---------------------------------------------------- drivers -->
     <details class="acc" id="acc-drivers">
       <summary><span class="ic">☺</span>Drivers<span class="badge" id="bDrivers"></span></summary>
@@ -296,30 +339,6 @@
       </div>
     </details>
 
-    <!-- ---------------------------------------------------- simulation -->
-    <details class="acc" id="acc-sim">
-      <summary><span class="ic">⚙</span>Simulation &amp; mode</summary>
-      <div class="body">
-        <div class="kv" id="simInfo"></div>
-        <div class="grid2">
-          <label>Allocation policy <select id="policy"><option value="optimised">optimised</option><option value="baseline">baseline (nearest free)</option></select></label>
-          <label>Operating mode <button id="modeBtn" title="Demo simulation ↔ live operations (admin)">Switch…</button></label>
-        </div>
-        <details class="sub-acc"><summary>What-if run (fast, in the background)</summary>
-          <form id="whatif" class="grid3">
-            <label>Outbound drivers <input name="drivers_outbound" type="number"></label>
-            <label>Inbound drivers <input name="drivers_inbound" type="number"></label>
-            <label>Truck capacity <input name="truck_capacity" type="number"></label>
-            <label>Days <input name="days" type="number" value="1" step="0.5"></label>
-            <label>w1 dist <input name="w1" type="number" step="0.1"></label><label>w2 age <input name="w2" type="number" step="0.1"></label>
-            <label>w3 type <input name="w3" type="number" step="0.1"></label><label>w4 block <input name="w4" type="number" step="0.1"></label>
-            <button class="primary">Run</button>
-          </form>
-          <div id="wiStatus" class="sub"></div><div id="wiResult"></div>
-        </details>
-        <div class="sub">Raw APIs: <a href="/docs" target="_blank">/docs</a> · standalone 3D: <a href="/3d/app/index.html" target="_blank">/3d/app</a></div>
-      </div>
-    </details>
   </aside>
 </main>
 <div id="toast" hidden role="status"></div>
