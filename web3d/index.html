@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Yard Twin · Oragadam</title>
+<title>Digital Twin of RNAIPL OBL Yard · 3D</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./style.css">
@@ -14,7 +14,7 @@
 </head>
 <body>
 <header id="top">
-  <div class="brand"><span class="dot"></span>Yard Twin <span class="muted">Oragadam</span></div>
+  <div class="brand"><span class="dot"></span>Digital Twin of RNAIPL OBL Yard <span class="muted">3D</span></div>
   <div class="clock"><span id="clock">—</span><span id="simSpeed" class="muted"></span></div>
   <div class="pills">
     <span class="pill"><b id="pCars">0</b> cars</span>
@@ -85,11 +85,14 @@
 
     <article class="card">
       <h2>Layers</h2>
+      <div class="seg" id="lookSeg" title="Clean: reconstructed world (land cover, roads, buildings, trees). Photo: satellite imagery drape.">
+        <button data-look="clean" class="on">Clean 3D</button><button data-look="photo">Photo</button></div>
       <div class="toggles">
         <label><input type="checkbox" data-layer="slots" checked> Slots</label>
         <label><input type="checkbox" data-layer="lanes" checked> Lanes</label>
         <label><input type="checkbox" data-layer="bld" checked> Buildings</label>
-        <label><input type="checkbox" data-layer="ground" checked> Imagery</label>
+        <label><input type="checkbox" data-layer="ground" checked> Ground</label>
+        <label><input type="checkbox" data-layer="trees" checked> Trees</label>
         <label><input type="checkbox" data-layer="graph"> Routing graph</label>
         <label><input type="checkbox" data-layer="oneway"> One-way proposal</label>
         <label><input type="checkbox" data-layer="alt"> What-if layout</label>

@@ -71,7 +71,10 @@ def solve_vrp(jobs: list[Job], n_drivers: int, time_limit_s: float = 0.15) -> li
     n_drivers = max(1, min(n_drivers, n))
     if n_drivers == 1:
         return [list(range(n))]
-    from ortools.constraint_solver import pywrapcp, routing_enums_pb2
+    try:
+        from ortools.constraint_solver import pywrapcp, routing_enums_pb2
+    except ImportError:                       # OR-Tools not installed: longest-job-first balance (never fails)
+        return lpt(jobs, n_drivers)
     out_leg = [int(round(j.drive_s)) for j in jobs]                         # drive slot -> bay
     hand = int(round(config()["sim"]["handover_s"]))
     to_slot = [int(round(j.dur_s - j.drive_s - hand)) for j in jobs]       # walk + unpark + relocations

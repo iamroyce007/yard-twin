@@ -34,6 +34,43 @@ python run.py              # or: python -m uvicorn api.main:app --port 8020
 The role selector in the console header sends `X-Role` and `X-User` with each call. Without tokens configured
 that header is trusted, which is fine for a prototype only (see Roles).
 
+## The one page
+
+Everything runs on one server and one page at `/` (ui/index.html, ui/app.js, ui/board.js). The old `/ops`, `/loading`
+and `/3d` redirect there. The 3D world is the same app as `/3d/app`, embedded with `?embed=1` and driven by
+`postMessage` (`select`, `fly`, `view`, `look`, `layer`, `route`, `home`). It sends back `ready` and `select`.
+
+### Truck builder
+
+| Call | What it does |
+|---|---|
+| `POST /ops/trucks` `{capacity 1–40, truck_id?, bay?, eta?, carrier?, dealer?, notes?}` | empty truck (PLANNED) |
+| `GET /ops/trucks/{id}/suggest?k&model` | best next cars by affinity at its bay (every bay while it has none) |
+| `POST /ops/trucks/{id}/cars/add` `{vin?}` or `{model?}` | one car: a checked VIN, or the best (of a model) |
+| `DELETE /ops/trucks/{id}/cars/{vin}` | take a car off |
+| `PATCH /ops/trucks/{id}` `{capacity, bay, eta, carrier, dealer, notes}` | edit before arrival; capacity ≥ cars on it |
+
+Every change re-plans the truck:
+- the deck order, for any capacity;
+- the bay with the shortest picking time, unless the user fixed the bay;
+- the driver VRP and the start and finish time of each car;
+- the predicted TAT.
+
+Dispatch, delay, breakdown and cancel are unchanged.
+
+### Live dashboard
+
+`GET /ops/dashboard` returns one JSON document for the KPI strip:
+- cars: in the yard, parked, to their slot, being picked, promised, held, and incoming, outgoing and shipped today;
+- trucks by state, departed today, and TAT mean and P90;
+- drivers free, busy and off per pool;
+- slots and occupancy;
+- closures;
+- alerts in the last hour;
+- in and out per hour today;
+- stock by model;
+- the largest lots.
+
 ## Modes: demo and live
 
 - `ops.mode: demo` (default): the simulator generates arrivals and trucks, as before.

@@ -160,6 +160,9 @@ def set_mode(lv, mode: str, user: str = "system") -> dict:
     if mode == "live" and not res["running"]:
         lv.start(1.0)
         res["running"] = True
+    if mode == "demo":                       # back to the demo: running again at the demo speed
+        lv.start(float(config()["sim"]["accel"]))
+        res["running"] = True
     return res
 
 

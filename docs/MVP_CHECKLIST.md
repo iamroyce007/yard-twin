@@ -28,7 +28,7 @@ The design is described in [OPS.md](OPS.md); the console is at `/ops`.
 | Construction zones and closures | **Done** | Polygon, slot or lane closures with a kind (construction, maintenance, event, hazard, reserved…). |
 | Auto reallocation | **Done** | Cars in a newly closed slot move to their next-best slot at once (`ops.auto_reallocate`). Cars that cannot be driven out are reported as stranded. |
 | Next-best slot recommendations | **Done** | `/ops/recommend`; proposed slot per car in the closure preview. |
-| Easy annotation | **Done** | Draw a zone, click or box-select slots, or click a lane. Preview, then apply. |
+| Easy annotation | **Done** | Pen: circle an area or draw along a road by hand, then choose what it means (closure, parking only, roads only, one-way as drawn, cars / trucks / emergency only, slow), how long, see the impact, apply. Precise tools (polygon, slots, lane) remain. |
 
 ### Routes
 
@@ -60,7 +60,7 @@ The design is described in [OPS.md](OPS.md); the console is at `/ops`.
 |---|---|---|
 | Manual vehicle add / remove / modify | **Done** | Vehicles tab; `POST/PATCH/DELETE /ops/vehicles`. |
 | Brand / model / variant / colour | **Done** | Checked against the catalogue (models, variants, trims, paints, dual-tone). Brand and notes are free fields. |
-| 3D model upload | **Partial** | glb/gltf upload is validated, stored and assigned to a VIN, a variant or a model, then served at `/ops/assets/{id}`. The 3D view still draws catalogue models; per-VIN uploaded models are not rendered there yet. |
+| 3D model upload | **Done** | glb/gltf upload is validated, stored and assigned to a VIN, a variant or a model, then served at `/ops/assets/{id}`. The 3D view draws the upload for the selected car, scaled to the catalogue length. The fleet instances keep the catalogue shape. |
 | VIN search | **Done** | Console, 2D map and 3D view. |
 
 ### Slot assignment
@@ -117,8 +117,8 @@ The design is described in [OPS.md](OPS.md); the console is at `/ops`.
 
 | Item | Status | Where / note |
 |---|---|---|
-| Dashboard | **Done** | `/ops` console, linked with the 2D map (KPIs) and the 3D view. |
-| Unified platform | **Done** | `/ops` console, linked with the 2D map (KPIs) and the 3D view. |
+| Dashboard | **Done** | The one page at `/`: live KPI strip, Overview tab, 2D map and 3D view on one port. |
+| Unified platform | **Done** | The one page at `/`: live KPI strip, Overview tab, 2D map and 3D view on one port. |
 | 2D/3D sync | **Done** | Closures and lane rules show in 2D and 3D and refresh on every change; publishing a layout reloads both. |
 | Real-time updates | **Done** | WebSocket `/live`. |
 | APIs | **Done** | `/ops/*` (66 endpoints) plus the existing API. |
@@ -147,7 +147,7 @@ The design is described in [OPS.md](OPS.md); the console is at `/ops`.
 |---|---|---|
 | Draw / edit / delete routes | **Done** | Lane tool with waypoints; vertex edit, drag, delete. |
 | One-way / two-way, direction changes | **Done** | As a layout property, or at run time (lane rule, flip) without republishing. |
-| Waypoints | **Partial** | Lanes are drawn and edited by waypoints. The route tester goes from one point to another; there are no multi-stop routes through chosen waypoints. |
+| Waypoints | **Done** | Lanes are drawn and edited by waypoints. Routes go through chosen stops: `/ops/route?via=…` and the Via field return each leg plus the total. |
 | Temporary / permanent route closures, auto recalculation | **Done** | Lane or area closures with start and end times; rerouted at once. |
 
 ### Lots and slots
@@ -195,4 +195,21 @@ The design is described in [OPS.md](OPS.md); the console is at `/ops`.
 | Audit history | **Done** | Every write, with user and role. |
 | Import / export | **Done** | Bundle of layout and overlay. |
 | Role-based permissions | **Done** (prototype identity) | viewer < operator < planner < admin, checked on every write. Identity is the `X-Role` header or a static token table, not SSO. |
-| All in one GIS editor | **Done** | `/ops`. |
+| All in one GIS editor | **Done** | Layout tab of the one page at `/`. |
+
+## Follow-up request (2026-12-17): one page, any truck size, whole-plant 3D, live dashboard
+
+| Item | Status | Where |
+|---|---|---|
+| One port, one page, collapsible sections, no separate dashboards | **Done** | `/` (ui/); `/ops`, `/loading` and `/3d` redirect there; run.py starts one server |
+| Trucks added one by one, any number, any capacity | **Done** | Trucks & loading → Add truck (capacity 1–40) |
+| Cars added one by one per truck (suggested, best of model, VIN, map pick), removable | **Done** | truck editor; `/ops/trucks/{id}/cars/add`, `DELETE …/cars/{vin}` |
+| Full picture of the plan | **Done** | plan board (decks, driver timeline, load sequence, TAT, drivers), slots on the map, bay in 3D |
+| Live dashboard (trucks, cars in yard, incoming, outgoing, drivers, slots, TAT, alerts) | **Done** | KPI strip + Live overview; `GET /ops/dashboard` |
+| Clean 3D reconstruction of the whole plant | **Done** | `python -m recon.world`, Clean look in 3D (ASSUMPTIONS W1–W4) |
+| All manual modifications in the sidebar | **Done** | every control from the old console, loading page and 2D page lives in the sidebar, now 7 big tabs |
+| Runs correctly when started with `python run.py` | **Done** | one twin shared by the simulator and the page (fixed; `test_started_like_run_py_is_one_live_twin`) |
+| Simple to use: big Start/Pause, speed buttons, 3-step truck builder, Pick on map stays on | **Done** | header, Trucks tab |
+| Fresh clone works with no 500 errors (complete requirements, run.py installs what is missing, readable errors) | **Done** | `requirements.txt`, `run.py`, `data/logs/errors.log` |
+| VIN suggestions and close matches while typing, select a car, copy or enter its VIN anywhere | **Done** | `/ops/vin/suggest`, `ui/vinpick.js`; `test_vin_suggest_prefix_suffix_and_close_matches` |
+| Whole list checked end to end on a running server | **Done** | `python tools/audit_live.py`: 77 checks, all pass |

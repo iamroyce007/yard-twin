@@ -1,5 +1,127 @@
 # Changelog
 
+## 2026-12-18: "unable to create truck, frozen" fixed
+
+- **The page froze in Split and 3D view** on computers without fast 3D graphics: all ~6,400 parked cars were drawn
+  as full models every frame (11.7 million triangles), about 2 s per frame, and the 3D shares the page's main
+  thread, so every button (Create truck included) waited. Fixed:
+  - low-detail stand-ins for the cars at overview distances (2.4 million triangles in total; full models up close);
+  - a performance governor measures the real frame time and steps down (resolution, shadows, frame rate, stand-ins
+    everywhere) and always leaves the page at least half of the time; one very slow frame is enough to step down;
+  - the 3D stops rendering while Map view is shown or the browser tab is hidden;
+  - a 3D view that was slow is not reopened automatically on the next page load (the page starts in Map view);
+  - a notice tells you when 3D is in low-power mode.
+- **Create truck clicked while the page was still loading reloaded the page** (the form was not wired yet). No form
+  on the page can reload it any more, the truck form is ready as soon as the map is (about 2 s), an early click says
+  "The yard is still loading", and the button shows "Creating…" and ignores double clicks.
+- Measured with software graphics: Create truck 73 ms in Map, 69 ms in Split, 39 ms in 3D (before: no response).
+
+## 2026-12-17 (night): project renamed, VIN suggestions as you type, select and copy cars
+
+- The project is now called **Digital Twin of RNAIPL OBL Yard** (page title, header, 3D view, API, `run.py`, README).
+- **VIN suggestions as you type** in every VIN field: the search box, the truck's "Add VIN" field, the Cars tab,
+  defects and the route fields (`vin:` prefix). New endpoint `GET /ops/vin/suggest?q=&scope=all|yard|loadable`
+  ranks exact, then starts with, then ends with (the last digits), then contains, then close matches (one wrong
+  character for short input, two for 8 or more; O/I/Q typed for 0/1/0 is accepted). About 5 to 10 ms per keystroke.
+  The dropdown shows the colour swatch, model, colour, state and slot, highlights the matched part (amber when it is
+  a close match, with "1 different"), warns when a car cannot be loaded, and has "Pick the car on the map".
+- **Select and copy cars**: 📋 next to every VIN (map popup, car detail, Cars table, truck car list, suggestions,
+  dropdown). The last car you clicked becomes the selected car: a chip under the search box with copy and
+  "＋ load on the open truck", and it is the first suggestion in any empty VIN field, followed by recent VINs.
+- The truck "Add VIN" accepts VINs pasted with spaces or dashes.
+- Tests: `test_vin_suggest_prefix_suffix_and_close_matches`, `test_project_title_and_vin_picker_on_the_page`.
+
+
+## 2026-12-17 (evening): no more 500 errors after a fresh clone, pen drawing for closures and road rules
+
+- **The 500 errors on a fresh clone**: `requirements.txt` was missing `simpy`, `ortools`, `python-multipart` and `trimesh`.
+  Without `ortools` every truck and car action failed with "500 Internal Server Error". Fixed four ways:
+  - the requirements are complete (torch and ultralytics moved to `requirements-detect.txt`, they are only for Phase 1);
+  - `python run.py` checks the packages first and installs what is missing;
+  - the driver planner falls back to a simple balance if OR-Tools cannot be loaded;
+  - any unexpected error now says what failed and where (file and line) on the page, and the full trace goes to
+    `data/logs/errors.log`.
+- **One error no longer breaks everything**: a truck edit that failed half-way left a car without a load position, and the
+  simulation thread then crashed on it and stopped for good. Truck edits now undo themselves on error, and a failing step
+  in the simulation is logged and skipped.
+- **Live mode clock**: with nothing scheduled (live mode) the simulation loop ended and the clock stopped; switching back
+  to the demo did not restart it. The clock now always runs; back to demo restarts at the demo speed.
+- **Pen** (Closures tab, and two buttons on the map): circle an area or draw along a road by hand (mouse, finger or
+  stylus), then decide:
+  - area: construction zone, close the parking only, close the roads only, cars only, trucks only, slow zone 10 km/h;
+  - road: close, one-way in the direction you drew, two-way, cars only, trucks only, emergency only, slow 10 km/h;
+  - for 1 hour, 4 hours, 8 hours, a day, a week or permanently, with a reason;
+  - the impact appears at once (slots closed, cars to move, roads changed, slots cut off, detours, network check), with
+    a red warning and "Apply anyway" when cars would be stuck. Apply: parking, routes, trucks and the simulation follow.
+  Time-limited road rules are closures with rules only (`target: rules`), listed and reopened like any closure.
+  API: `POST /ops/pen/resolve`. The precise polygon, slot and lane tools are still there under "Precise tools".
+- Checked from a clean environment built only from `requirements.txt`: 77 end-to-end checks
+  (`tools/audit_live.py`) and the browser flows (trucks, cars, pen, all tabs), with no errors. 151 tests.
+
+
+## 2026-12-17 (later)
+: fixes from testing with `python run.py`, simpler and bigger page
+
+- **The simulator and the page now share one twin.** `python run.py` starts `python -m api.main`, which loaded the server
+  code twice: the simulator ran in one copy, while the dashboard, trucks and every control talked to a second copy that
+  never started. Symptoms: the clock and KPIs froze, 0 incoming and 0 outgoing, Dispatch jumped straight to "departed",
+  and requests failed. Fixed in `api/main.py`. A test now starts the server the same way and checks that the clock moves.
+- **Adding cars works.** The slot popup's "Add to truck" button never appeared (it checked `window.B`, which a `const` is
+  not). The truck editor was rebuilt every 4 s and wiped a VIN being typed; it now redraws only when the truck changes.
+  "Pick on map" stays on: every click on a parked car adds it, until Done or Esc. The Cars tab has "Add to truck" too.
+- **The +/− capacity buttons work.** They sat inside a `<label>`, so clicking the label pressed "−". Two quick clicks
+  counted once because the second one reused the old value.
+- **Simpler, bigger page.** The sidebar is now 7 big tabs (Overview, Trucks, Cars, Closures, Routes, Layout, More) that show
+  one section at a time, instead of nested accordions. The header has a large Start/Pause button, one-click speed buttons
+  and the simulated clock. The KPI numbers, text and buttons are larger, and the sidebar is wider. The truck builder is
+  3 steps: create (capacity stepper and dealer), add cars (Add best car, Pick on map, Fill all, model or VIN), dispatch.
+  It shows a cell per car position in its paint, and the life cycle from planned to departed.
+- The plan board collapses to a slim bar when you leave the Trucks tab or change view, so it no longer covers the 3D view.
+  The map opens framed on the yard. The bay labels no longer overlap.
+- Errors are explained: a refused action says which role is needed and where to change it (More tab). The default role
+  is admin, for one-person use. A request without a layout to `POST /ops/layout/diff` returns 400, not 500.
+- Checked end to end against a running `python run.py`: 77 checks over the MVP list (closures, routes, lane rules, VIN,
+  ledger, vehicles, trucks one by one, dispatch through the simulation to DEPARTED, breakdown mid-loading, drivers,
+  conflicts, audit, RBAC, layout editor, live/demo mode switch). All pass.
+
+
+## 2026-12-17
+: one page, truck builder, whole-plant 3D world
+
+- **One server, one page** at `/` (ui/). It replaces the five separate pages: the 2D map, `/3d`, `/loading`, `/ops` and the
+  annotator on 8010, which is now optional with `run.py --annotator`. The page has a live KPI strip, Map/Split/3D views, and
+  a sidebar of collapsible sections that holds every manual control. The old addresses redirect to it.
+- **Truck builder**: add trucks one at a time, with any capacity from 1 to 40, a bay (fixed, or the best bay for its cars), ETA,
+  carrier and dealer. Then add cars one at a time: suggested by affinity, the best car of a model, a typed VIN, or a slot clicked
+  on the map. Cars can be removed again. Each change re-plans the decks, the bay, the drivers and the predicted TAT.
+  API: `POST /ops/trucks`, `GET|PATCH /ops/trucks/{id}`, `GET /ops/trucks/{id}/suggest`, `POST /ops/trucks/{id}/cars/add`,
+  `DELETE /ops/trucks/{id}/cars/{vin}`.
+- **Plan board** for the selected truck:
+  - a carrier side view with each car in its paint;
+  - a per-driver pick timeline;
+  - the load sequence;
+  - the cars' slots numbered on the map, with lines to the bay;
+  - a 3D fly-to of the bay.
+- **No 7-car limit.** The deck plan takes any capacity (upper deck first). The manual loading limits now default to 0, meaning no limit.
+- **Live dashboard** endpoint `GET /ops/dashboard`. It returns:
+  - cars in the yard, incoming and outgoing today, and the hourly flow;
+  - trucks by state and TAT;
+  - drivers free and busy per pool;
+  - slots and occupancy, closures and alerts;
+  - stock by model and the largest lots.
+- **Whole-plant 3D world** (`python -m recon.world`, data/3d/world/). The extent now runs from the highway in the north to the
+  yard in the south, and includes the test track:
+  - land cover classified from the imagery and drawn as clean flat colours;
+  - asphalt roads with edge lines, centre dashes and arrows;
+  - OSM, yard and imagery-detected buildings, extruded with sampled roof colours;
+  - about 30,000 instanced trees;
+  - sun shadows that follow the camera, and ACES tone mapping.
+  
+  "Clean" is the default look; "Photo" keeps the imagery drape.
+- Routes through waypoints: `GET /ops/route?...&via=a,b`, and the route planner has a Via field.
+- An uploaded .glb is drawn for the selected car in 3D (for its VIN, its variant or its model).
+- 6 new tests (145 in all).
+
 
 ## 2026-12-17: operations layer and GIS editor (MVP to-do list)
 

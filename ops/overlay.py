@@ -270,8 +270,10 @@ def normalise_closure(spec: dict, user: str, keep_id: bool = False) -> dict:
     if c.get("geometry"):
         utm_poly(c["geometry"])               # validates
     c["target"] = "area" if c.get("geometry") else ("lanes" if c["lane_ids"] and not c["slot_ids"] else "slots")
+    if not (c["slot_ids"] or c["lane_ids"] or c.get("geometry") or c.get("diversion")):
+        raise ValueError("a closure needs slot_ids, lane_ids, a polygon geometry or lane rules (diversion)")
     if not (c["slot_ids"] or c["lane_ids"] or c.get("geometry")):
-        raise ValueError("a closure needs slot_ids, lane_ids or a polygon geometry")
+        c["target"] = "rules"                 # time-limited lane rules only (e.g. cars only for 4 h): nothing closed
     for k in ("start", "end"):
         if c.get(k):
             c[k] = str(c[k])[:19]

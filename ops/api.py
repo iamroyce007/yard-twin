@@ -1,6 +1,6 @@
 """Operations API (/ops/*): layout overlay and GIS editing, parking control, VIN inventory, affinity loading,
 drivers, trucks, conflicts, audit, mode. Every write checks the caller's role (ops/auth.py) and is audited.
-Interactive page: GET /ops (ops/web/). Interface summary: docs/OPS.md.
+Interactive page: the one page at / (ui/); GET /ops redirects there. Interface summary: docs/OPS.md.
 """
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from shapely.geometry import mapping
 
-from engines.state import V_ARRIVED, V_ASSIGNED, V_PARKED, V_PICKED, V_SHIPPED
+from engines.state import V_ARRIVED, V_ASSIGNED, V_NAMES as V_NAMES_, V_PARKED, V_PICKED, V_SHIPPED
 from twin.geo import ROOT, geom_to_ll
 
 from . import affinity as AF
@@ -28,7 +28,6 @@ from .overlay import status as closure_status
 from .store import q, x
 
 router = APIRouter(prefix="/ops")
-WEB = ROOT / "ops" / "web"
 
 
 def _lv():
@@ -94,7 +93,9 @@ def _key(ctx, k: str):
 
 @router.get("")
 def page():
-    return FileResponse(WEB / "index.html", headers={"Cache-Control": "no-cache"})
+    """The old operations console is now part of the one page at /."""
+    from fastapi.responses import RedirectResponse
+    return RedirectResponse("/")
 
 
 @router.get("/whoami")
@@ -394,21 +395,85 @@ def overlay_op(op: str, request: Request):
 
 
 # ============================================================================ routing
+@router.post("/pen/resolve")
+def pen_resolve(request: Request, body: dict = Body(...)):
+    """What a pen stroke on the map covers. body: geometry = GeoJSON Polygon (a circled area) or LineString (drawn
+    along roads), lon/lat; width_m = how wide a drawn line reaches (default 8 m).
+    Returns the slots inside (with cars), the lanes touched and, for a line, the direction it was drawn along each
+    lane (forward = the lane's digitised direction), so a one-way rule can follow the pen."""
+    require(request, "view")
+    from shapely.geometry import Point, shape
+    from twin.geo import geom_to_utm
+    from .network import _lane_geoms
+    lv, ctx = _ctx()
+    try:
+        g = geom_to_utm(shape(body["geometry"]))
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(400, f"geometry: {e}")
+    y, st = ctx.yard, ctx.st
+    line = g.geom_type == "LineString"
+    if line:
+        if g.length < 3:
+            raise HTTPException(400, "the stroke is too short: draw at least a few metres")
+        area = g.buffer(float(body.get("width_m") or 8), cap_style=2)
+    else:
+        area = g if g.is_valid else g.buffer(0)
+        if area.is_empty or area.area < 4:
+            raise HTTPException(400, "the circled area is too small")
+    from shapely import contains_xy
+    inside = np.where(contains_xy(area, y.slot_xy[:, 0], y.slot_xy[:, 1]))[0] if not line else np.array([], int)
+    slot_ids = [y.slot_ids[i] for i in inside]
+    occupied = [st.vin[int(st.slot_occ[i])] for i in inside if st.slot_occ[i] >= 0]
+    lanes = ctx.net.lanes_in(area)
+    dirs = {}
+    if line and lanes:
+        geoms = _lane_geoms()
+        pts = [Point(c) for c in g.coords]
+        for lid in lanes:
+            lg = geoms.get(lid)
+            if not lg:
+                continue
+            near = [p for p in pts if min(x.distance(p) for x in lg) <= 12]
+            if len(near) < 2:
+                continue
+            lane = min(lg, key=lambda x: x.distance(near[len(near) // 2]))
+            a, b = lane.project(near[0]), lane.project(near[-1])
+            if abs(b - a) >= 2:
+                dirs[lid] = "forward" if b > a else "reverse"
+    rules = ctx.overlay.doc.get("lane_rules", {})
+    return dict(kind="line" if line else "area", slot_ids=slot_ids, n_slots=len(slot_ids), cars=occupied[:500],
+                n_cars=len(occupied), lane_ids=lanes, n_lanes=len(lanes), lane_dirs=dirs,
+                lane_rules={k: rules[k] for k in lanes if k in rules},
+                size_m=round(g.length if line else area.area, 1), geometry=mapping(geom_to_ll(area)) if not line else None)
+
+
 @router.get("/route")
 def route(request: Request, from_: str = Query(..., alias="from"), to: str = Query(...), cls: str = "car",
-          ignore_rules: bool = False):
+          ignore_rules: bool = False, via: str = ""):
+    """Shortest legal route; `via` = comma-separated waypoints (same key forms as from/to), visited in order."""
     require(request, "view")
     lv, ctx = _ctx()
     if cls not in ("car", "truck", "emergency"):
         raise HTTPException(400, "cls must be car, truck or emergency")
-    a, b = _key(ctx, from_), _key(ctx, to)
+    stops = [from_] + [v.strip() for v in via.split(",") if v.strip()] + [to]
+    keys = [_key(ctx, k) for k in stops]
+    legs, xy, lanes_, metres, seconds, base_m = [], [], [], 0.0, 0.0, 0.0
     with lv.lock:
-        r = ctx.net.route(a, b, cls, rules=Rules() if ignore_rules else None)
-        base = ctx.net.route(a, b, cls, rules=Rules())
-    if not r["ok"]:
-        return dict(r, baseline_m=base.get("metres"))
-    return dict(ok=True, metres=r["metres"], seconds=r["seconds"], lanes=r["lanes"], path=ctx.yard.path_ll(r["xy"]),
-                baseline_m=base.get("metres"), detour_m=round(r["metres"] - base["metres"], 1) if base["ok"] else None)
+        for i in range(len(keys) - 1):
+            a, b = keys[i], keys[i + 1]
+            r = ctx.net.route(a, b, cls, rules=Rules() if ignore_rules else None)
+            base = ctx.net.route(a, b, cls, rules=Rules())
+            if not r["ok"]:
+                return dict(r, leg=i + 1, leg_from=stops[i], leg_to=stops[i + 1], baseline_m=base.get("metres"))
+            metres += r["metres"]
+            seconds += r["seconds"]
+            base_m += base["metres"] if base["ok"] else r["metres"]
+            pts = list(r["xy"])
+            xy += pts if not xy else pts[1:]
+            lanes_ += [ln for ln in r["lanes"] if not lanes_ or ln != lanes_[-1]]
+            legs.append(dict(frm=stops[i], to=stops[i + 1], metres=round(r["metres"], 1), seconds=round(r["seconds"], 1)))
+    return dict(ok=True, metres=round(metres, 1), seconds=round(seconds, 1), lanes=lanes_, path=ctx.yard.path_ll(xy),
+                legs=legs, baseline_m=round(base_m, 1), detour_m=round(metres - base_m, 1))
 
 
 @router.get("/network/validate")
@@ -516,6 +581,70 @@ def vehicles(request: Request, vin: str = "", brand: str = "", model: str = "", 
     with lv.lock:
         return INV.search(ctx, vin, brand, model, variant, colour, status, zone, slot_type, category, min_age, max_age,
                           truck, include_gone, sort, max(0, offset), max(1, min(limit, 1000)))
+
+
+_VIN_FIX = str.maketrans({"O": "0", "I": "1", "Q": "0"})        # letters a VIN never contains: the usual slips
+
+
+@router.get("/vin/suggest")
+def vin_suggest(request: Request, q: str = "", limit: int = 10, scope: str = "all"):
+    """VINs matching what is being typed, best first: exact, starts with, ends with (people type the last digits),
+    contains, then close matches (1-2 wrong characters). Lower case, spaces, dashes and O/I/Q typos are tolerated.
+    scope: all | yard (in the yard) | loadable (parked, free to put on a truck)."""
+    require(request, "view")
+    import re
+    lv, ctx = _ctx()
+    st = ctx.st
+    s = re.sub(r"[^A-Z0-9]", "", (q or "").upper()).translate(_VIN_FIX)[:17]
+    limit = max(1, min(int(limit), 50))
+    with lv.lock:
+        n = st.n_vehicles
+        vins = st.vin[:n]
+        status = np.asarray(st.v_status[:n])
+        in_yard = status <= V_PICKED
+        ok = np.ones(n, bool) if scope == "all" else in_yard.copy()
+        loadable = np.zeros(n, bool)
+        cand = AF.candidates(ctx)
+        loadable[np.asarray(cand, np.int64)] = True
+        if scope == "loadable":
+            ok &= loadable
+        idx = np.where(ok)[0]
+        out = []
+        if not s:
+            return dict(q=q, norm=s, matches=[])
+        L = len(s)
+        exact, pre, suf, sub, rest = [], [], [], [], []
+        for v in idx:
+            vin = vins[v]
+            if vin == s:
+                exact.append((v, 0, 0))
+            elif vin.startswith(s):
+                pre.append((v, 0, 0))
+            elif vin.endswith(s):
+                suf.append((v, 17 - L, 0))
+            else:
+                k = vin.find(s)
+                (sub if k >= 0 else rest).append((v, k, 0))
+        ranked = exact + pre + suf + sub
+        if len(ranked) < limit and L >= 4 and rest:           # close matches: fewest wrong characters in any window
+            rv = np.array([v for v, _, _ in rest])
+            arr = np.frombuffer("".join(vins[v] for v in rv).encode(), np.uint8).reshape(-1, 17)
+            qq = np.frombuffer(s.encode(), np.uint8)
+            win = np.lib.stride_tricks.sliding_window_view(arr, L, axis=1)          # (m, 17-L+1, L)
+            miss = (win != qq).sum(axis=2)
+            best, at = miss.min(axis=1), miss.argmin(axis=1)
+            tol = 1 if L < 8 else 2
+            order = np.argsort(best, kind="stable")
+            ranked += [(int(rv[i]), int(at[i]), int(best[i])) for i in order if best[i] <= tol]
+        for v, k, miss in ranked[:limit]:
+            v = int(v)
+            sl = int(st.v_slot[v])
+            out.append(dict(vin=vins[v], model=st.v_model[v], variant=st.v_variant[v], colour=st.v_colour[v],
+                            status=V_NAMES_[int(status[v])] if int(status[v]) < len(V_NAMES_) else str(int(status[v])),
+                            slot_id=ctx.yard.slot_ids[sl] if sl >= 0 else None, truck=st.v_reserved_for.get(v),
+                            loadable=bool(loadable[v]), at=k, len=L, wrong=miss,
+                            match="exact" if miss == 0 and k == 0 and L == 17 else "close" if miss else "ends" if k == 17 - L and k > 0 else "starts" if k == 0 else "contains"))
+    return dict(q=q, norm=s, matches=out)
 
 
 @router.get("/vehicles/{vin}")
@@ -932,6 +1061,86 @@ def driver_schedule(request: Request, body: dict = Body(...)):
 
 
 # ============================================================================ trucks
+# ============================================================================ live dashboard
+@router.get("/dashboard")
+def dashboard(request: Request):
+    """Every headline number for the control room in one call (cars, trucks, drivers, slots, alerts, hourly flow)."""
+    require(request, "view")
+    lv, ctx = _ctx()
+    from . import dashboard as DB
+    with lv.lock:
+        return DB.build(ctx)
+
+
+# ============================================================================ truck builder (one truck, one car at a time)
+@router.post("/trucks")
+def truck_create(request: Request, body: dict = Body(default={})):
+    """{truck_id?, capacity (any, default 7), bay?, eta?, carrier?, dealer?, notes?}: an empty truck."""
+    ident = require(request, "truck.event")
+    lv, ctx = _ctx()
+    with lv.lock:
+        try:
+            return ctx.trucks.create(body, ident.user)
+        except (KeyError, ValueError) as e:
+            _err(e)
+
+
+@router.get("/trucks/{tid}")
+def truck_get(tid: str, request: Request):
+    require(request, "view")
+    lv, ctx = _ctx()
+    with lv.lock:
+        try:
+            return ctx.trucks.public(ctx.trucks.get(tid))
+        except KeyError as e:
+            raise HTTPException(404, str(e))
+
+
+@router.patch("/trucks/{tid}")
+def truck_patch(tid: str, request: Request, body: dict = Body(...)):
+    ident = require(request, "truck.event")
+    lv, ctx = _ctx()
+    with lv.lock:
+        try:
+            return ctx.trucks.update(tid, body, ident.user)
+        except (KeyError, ValueError) as e:
+            _err(e)
+
+
+@router.get("/trucks/{tid}/suggest")
+def truck_suggest(tid: str, request: Request, k: int = 10, model: str = ""):
+    require(request, "view")
+    lv, ctx = _ctx()
+    with lv.lock:
+        try:
+            return ctx.trucks.suggest(tid, k, model or None)
+        except KeyError as e:
+            raise HTTPException(404, str(e))
+
+
+@router.post("/trucks/{tid}/cars/add")
+def truck_add_car(tid: str, request: Request, body: dict = Body(default={})):
+    """{vin?: a named VIN, model?: best car of that model}; neither = the best car by affinity."""
+    ident = require(request, "truck.event")
+    lv, ctx = _ctx()
+    with lv.lock:
+        try:
+            return ctx.trucks.add_car(tid, body.get("vin") or None, body.get("model") or None, ident.user)
+        except (KeyError, ValueError) as e:
+            _err(e)
+
+
+@router.delete("/trucks/{tid}/cars/{vin}")
+def truck_remove_car(tid: str, vin: str, request: Request):
+    ident = require(request, "truck.event")
+    lv, ctx = _ctx()
+    with lv.lock:
+        try:
+            return ctx.trucks.remove_car(tid, vin, ident.user)
+        except (KeyError, ValueError) as e:
+            _err(e)
+
+
 @router.get("/trucks")
 def trucks(request: Request, active: bool = False):
     require(request, "view")
@@ -1013,6 +1222,8 @@ def layout_validate(request: Request, body: dict = Body(default={})):
 @router.post("/layout/diff")
 def layout_diff(request: Request, body: dict = Body(...)):
     require(request, "view")
+    if not isinstance(body.get("fc"), dict):
+        raise HTTPException(400, "send the edited layout as {\"fc\": FeatureCollection}")
     return LAY.diff(LAY.load(), body["fc"])
 
 
