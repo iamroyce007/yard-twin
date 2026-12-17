@@ -118,3 +118,24 @@ Vehicle facts come only from data/models.csv, variants.csv and colours.csv (data
 | O5 | The reverse direction of a one-way lane has the same length and geometry as the forward one. "forward" means the direction the lane was digitised in. | Applied |
 | O6 | When the twin runs, evacuation moves queue for inbound drivers at priority 1. A large closure therefore empties over time (about 1.5 h for 210 cars with 8 drivers), and until a car has physically left, its slot shows OCCUPIED. | Applied |
 | O7 | Uploaded 3D models are stored and assigned, but the 3D view still draws the catalogue model for each car. | Partial |
+
+## W. Whole-plant 3D world and the one page (2026-12-17)
+
+- W1. Building heights: no OSM height tags exist here, so heights are assumed from footprint area: over 30,000 m² → 18 m,
+  over 8,000 m² → 14 m, over 2,000 m² → 10 m, over 400 m² → 7 m, otherwise 4.5 m. Roof colour is the median imagery colour inside the footprint.
+- W2. Land cover from the 0.6 m imagery, using thresholds read off sampled pixels of known features:
+  - canopy: textured (7 m brightness std > 7.5) green or olive;
+  - grass: smooth and green (excess green > 22);
+  - bare soil: reddish, mid-bright, untextured, at least 80 m²;
+  - water: dark and very smooth ponds of at least 1,500 m².
+  
+  Everything else is built-up ground. Tree positions are one tree per 7 m of canopy, capped at 30,000.
+- W3. Footprints that OSM lacks (the assembly halls north of the yard, and the neighbours) come from the imagery. They are
+  bright, smooth built-up blobs of at least 600 m² outside the yard, roads and known footprints. A blob is squared to its rotated
+  rectangle when it fills at least 82 % of it. Adjacent halls with the same roof can merge into one block.
+- W4. The plant extent (data/plant_bbox.json) runs from the highway in the north to the yard's southern edge. It covers the
+  test track in the west and reaches Daimler's site in the east. Imagery is Esri World Imagery z18 (data/imagery/plant_z18.tif).
+  The OSM roads and buildings cached in data/osm cover only the yard survey box (Overpass was unreachable from the build
+  machine). North of it, roads show as built-up ground in the land cover, not as asphalt meshes.
+- W5. Truck capacity in the builder runs from 1 to 40. The deck split puts ceil(c/2) positions upper and the rest lower, and
+  trucks of 3 or fewer carry one row. The 7-car upper/lower layout (positions 1–4 / 5–7) is unchanged.

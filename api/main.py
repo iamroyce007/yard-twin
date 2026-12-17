@@ -61,7 +61,7 @@ async def no_stale_app_files(request, call_next):
     """App code and scene data revalidate on every load, so an edit is never hidden by the browser cache."""
     resp = await call_next(request)
     p = request.url.path
-    if p == "/" or p.startswith(("/static/", "/3d/app", "/3d/data/", "/ops/static/")):
+    if p == "/" or p.startswith(("/ui/", "/3d/app", "/3d/data/")):
         resp.headers["Cache-Control"] = "no-cache"
     return resp
 
@@ -246,25 +246,23 @@ async def _startup():
 
 
 # ============================================================================ static / pages
-WEB = ROOT / "web"
 WEB3D = ROOT / "web3d"
 (DATA / "3d").mkdir(parents=True, exist_ok=True)
-app.mount("/static", StaticFiles(directory=WEB), name="web")
+UI = ROOT / "ui"                       # the one page: dashboard + map + 3D + every manual control
+app.mount("/ui", StaticFiles(directory=UI), name="ui")
 app.mount("/3d/app", StaticFiles(directory=WEB3D, html=True), name="web3d")
 app.mount("/3d/data", StaticFiles(directory=DATA / "3d"), name="data3d")
-(ROOT / "ops" / "web").mkdir(exist_ok=True)
-app.mount("/ops/static", StaticFiles(directory=ROOT / "ops" / "web"), name="ops_web")
 app.mount("/ops/vendor", StaticFiles(directory=ROOT / "annotator" / "vendor"), name="ops_vendor")
 
 
 @app.get("/")
 def index():
-    return FileResponse(WEB / "index.html")
+    return FileResponse(UI / "index.html")
 
 
 @app.get("/3d")
 def index3d():
-    return RedirectResponse("/3d/app/index.html")
+    return RedirectResponse("/?view=3d")
 
 
 @app.get("/tiles/{z}/{x}/{y}.jpg")
@@ -471,7 +469,7 @@ def truck_checkout(truck_id: str):
 # ------------------------------------------------------------ manual truck loading (user-entered VINs)
 def _ml_limits():
     m = config().get("manual_loading", {})
-    return int(m.get("trucks", 7)), int(m.get("cars_per_truck", 7))
+    return int(m.get("trucks", 0)), int(m.get("cars_per_truck", 0))
 
 
 def _ml_opts():
@@ -482,7 +480,7 @@ def _ml_opts():
 
 @app.get("/loading")
 def loading_page():
-    return FileResponse(WEB / "loading.html")
+    return RedirectResponse("/#trucks")
 
 
 @app.get("/vins/parked")
@@ -521,6 +519,7 @@ def loading_example():
     lv = live()
     st = lv.sim.st
     nt, nc = _ml_limits()
+    nt, nc = nt or 7, nc or 7                            # example size when no limit is set
     spec = MAN.spec_of(st)
     with lv.lock:
         cand = sorted((float(st.v_entry[v]), vin, v) for vin, v in st.vidx.items()

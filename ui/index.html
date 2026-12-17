@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Yard Twin · Oragadam</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/ops/vendor/leaflet.css">
+<link rel="stylesheet" href="/ops/vendor/leaflet-geoman.css">
+<link rel="stylesheet" href="/ui/style.css">
+</head>
+<body>
+<!-- ============================================================ top bar -->
+<header id="top">
+  <div class="brand"><span class="logo" aria-hidden="true"></span>Yard Twin <span class="muted">Oragadam</span></div>
+  <div class="simctl" title="Twin clock and speed">
+    <span id="clock" class="mono">—</span>
+    <button id="btnPause" class="icon" title="Pause / resume the twin">⏸</button>
+    <select id="speed" title="Simulation speed"><option value="1">1×</option><option value="10">10×</option><option value="60" selected>60×</option><option value="120">120×</option><option value="300">300×</option><option value="600">600×</option></select>
+  </div>
+  <span id="modeBadge" class="badge">—</span>
+  <div class="grow"></div>
+  <div class="seg" id="viewSeg" role="tablist" aria-label="Main view">
+    <button data-view="map" class="on" title="2D map (Leaflet)">Map</button>
+    <button data-view="split" title="2D and 3D side by side">Split</button>
+    <button data-view="3d" title="3D world">3D</button>
+  </div>
+  <button id="undoBtn" class="icon" title="Undo last overlay change (closures, lane rules, capacities)">↶</button>
+  <button id="redoBtn" class="icon" title="Redo">↷</button>
+  <div class="who">
+    <input id="user" size="8" value="operator1" aria-label="User" title="User name written to the audit log">
+    <select id="role" aria-label="Role" title="Role (viewer / operator / planner / admin)"><option>viewer</option><option>operator</option><option selected>planner</option><option>admin</option></select>
+  </div>
+</header>
+
+<!-- ============================================================ live KPI strip -->
+<section id="kpis" aria-label="Live dashboard">
+  <div class="kpi" data-k="in_yard"><span class="lbl">Cars in yard</span><b id="kInYard">—</b><span class="sub" id="kInYardSub"></span></div>
+  <div class="kpi" data-k="incoming"><span class="lbl">Incoming today</span><b id="kIn">—</b><span class="sub" id="kInSub"></span></div>
+  <div class="kpi" data-k="outgoing"><span class="lbl">Outgoing today</span><b id="kOut">—</b><span class="sub" id="kOutSub"></span></div>
+  <div class="kpi" data-k="trucks"><span class="lbl">Trucks in yard</span><b id="kTrucks">—</b><span class="sub" id="kTrucksSub"></span></div>
+  <div class="kpi" data-k="loading"><span class="lbl">Loading now</span><b id="kLoading">—</b><span class="sub" id="kLoadingSub"></span></div>
+  <div class="kpi" data-k="drivers"><span class="lbl">Drivers free</span><b id="kDrivers">—</b><span class="sub" id="kDriversSub"></span></div>
+  <div class="kpi" data-k="slots"><span class="lbl">Free slots</span><b id="kSlots">—</b><span class="sub" id="kSlotsSub"></span><i class="meter"><i id="kOcc"></i></i></div>
+  <div class="kpi" data-k="tat"><span class="lbl">Truck TAT</span><b id="kTat">—</b><span class="sub" id="kTatSub"></span></div>
+  <div class="kpi" data-k="closures"><span class="lbl">Closures · alerts</span><b id="kClos">—</b><span class="sub" id="kClosSub"></span></div>
+</section>
+
+<main id="main" class="v-map">
+  <!-- ========================================================== stage: 2D map + 3D world + plan board -->
+  <section id="stage">
+    <div id="map"></div>
+    <div id="pane3d"><iframe id="view3d" title="3D world" src="about:blank" loading="lazy"></iframe>
+      <div class="ctl3d"><div class="seg" id="look3d"><button data-look="clean" class="on">Clean</button><button data-look="photo">Photo</button></div>
+        <div class="seg" id="cam3d"><button data-cam="orbit" class="on">Orbit</button><button data-cam="top">Top</button><button data-cam="chase">Chase</button><button data-cam="fsd">FSD</button></div>
+        <button id="home3d" title="Whole plant">⌂</button></div></div>
+    <div id="mapLegend" class="legend">
+      <span><i style="background:#3f6fb5"></i>occupied</span><span><i style="background:#f3c766"></i>reserved</span><span><i style="background:#c9e7c6"></i>free</span>
+      <span><i style="background:#f85149"></i>closed</span><span><i style="background:#bc8cff"></i>cut off</span><span><i class="dot" style="background:#2ec4b6"></i>moving car</span><span><i class="dot" style="background:#ff7f0e"></i>truck</span>
+      <label><input type="checkbox" id="showCars" checked> cars</label><label><input type="checkbox" id="showPaths" checked> paths</label><label><input type="checkbox" id="showClosures" checked> closures</label>
+    </div>
+    <!-- plan board: full picture of one truck's plan -->
+    <section id="board" hidden aria-label="Truck plan">
+      <header><div id="boardTitle"></div><div class="grow"></div><div id="boardActions"></div><button id="boardMin" class="icon" title="Collapse">▾</button><button id="boardClose" class="icon" title="Close">✕</button></header>
+      <div class="boardBody">
+        <div class="bcol"><h3>Carrier decks</h3><div id="deck"></div><div id="boardFacts" class="facts"></div></div>
+        <div class="bcol wide"><h3>Pick &amp; drive timeline <span class="muted">(minutes after the truck docks · one row per driver)</span></h3><div id="gantt"></div></div>
+        <div class="bcol"><h3>Load sequence</h3><div id="seq"></div></div>
+      </div>
+    </section>
+  </section>
+
+  <!-- ========================================================== sidebar: all manual controls -->
+  <aside id="side">
+    <form id="search" class="searchbar" autocomplete="off"><input id="q" placeholder="Search VIN or slot…  (/)" aria-label="Search VIN or slot"><button class="primary">Go</button></form>
+    <div id="found"></div>
+
+    <!-- ---------------------------------------------------- overview -->
+    <details class="acc" id="acc-overview" open>
+      <summary><span class="ic">◷</span>Live overview<span class="badge" id="bOverview"></span></summary>
+      <div class="body">
+        <h4>Cars in and out today <span class="muted">per hour</span></h4>
+        <div class="legend inline"><span><i style="background:var(--s1)"></i>incoming</span><span><i style="background:var(--s2)"></i>outgoing</span></div>
+        <div id="chHourly" class="chart"></div>
+        <h4>Trucks</h4><div id="chTrucks" class="chips"></div>
+        <h4>Drivers</h4><div id="chDrivers" class="kv"></div>
+        <h4>Largest lots <span class="muted">occupied / usable</span></h4><div id="chZones"></div>
+        <h4>Stock by model</h4><div id="chModels"></div>
+        <h4>Latest alerts</h4><ul id="alerts" class="alerts"></ul>
+      </div>
+    </details>
+
+    <!-- ---------------------------------------------------- trucks & loading -->
+    <details class="acc" id="acc-trucks" open>
+      <summary><span class="ic">⛟</span>Trucks &amp; loading<span class="badge" id="bTrucks"></span></summary>
+      <div class="body">
+        <div class="sub">Add trucks one at a time, any capacity, then add cars one at a time: suggested by affinity, best of a model, a typed VIN or a slot clicked on the map. The plan (decks, drivers, timeline, TAT) updates with every car.</div>
+        <form id="newTruck" class="card soft">
+          <div class="grid3">
+            <label>Truck id <input name="truck_id" placeholder="auto"></label>
+            <label>Capacity <span class="stepper"><button type="button" data-step="-1">−</button><input name="capacity" type="number" min="1" max="40" value="7"><button type="button" data-step="1">+</button></span></label>
+            <label>Bay <select name="bay" class="bays"><option value="">best for its cars</option></select></label>
+            <label>ETA <input name="eta" type="datetime-local"></label>
+            <label>Carrier <input name="carrier" placeholder="carrier"></label>
+            <label>Dealer <input name="dealer" placeholder="dealer"></label>
+          </div>
+          <div class="row"><button class="primary">＋ Add truck</button><span class="muted small">capacity 1–40: car carrier, flatbed or a single car</span></div>
+        </form>
+        <div id="truckList" class="trucks"></div>
+        <div id="truckEdit"></div>
+        <details class="sub-acc"><summary>Quick plan: let affinity fill a whole truck</summary>
+          <div class="grid3">
+            <label>Cars <input id="nCars" type="number" min="1" max="40" value="7"></label>
+            <label>Capacity <input id="tCap" type="number" min="1" max="40" value="7"></label>
+            <label>Bay <select id="tBay" class="bays"><option value="">best</option></select></label>
+          </div>
+          <label>Order lines (optional, one per line: <code>model [variant] [colour] qty</code>)</label>
+          <textarea id="tLines" rows="2" placeholder="Duster 3"></textarea>
+          <div class="row"><button id="tPlan">Plan by affinity</button><label class="chk"><input type="checkbox" id="tDispatch"> dispatch at once</label></div>
+        </details>
+        <details class="sub-acc"><summary>Affinity weights</summary>
+          <div id="affWeights" class="grid3"></div>
+          <div class="grid2"><label>New model = launched within (months) <input id="affNew" type="number" min="0" max="240"></label><label>Rank for bay <select id="affBay" class="bays"></select></label></div>
+          <div class="row"><button id="affSave">Save weights</button><button id="affRank">Rank cars</button></div>
+          <div id="affOut"></div>
+        </details>
+        <details class="sub-acc"><summary>Sales orders</summary>
+          <div class="grid3"><input id="oDealer" placeholder="dealer"><select id="oPrio"><option value="1">priority 1</option><option value="2">priority 2</option><option value="3">priority 3 (urgent)</option></select><input id="oDue" type="datetime-local"></div>
+          <textarea id="oLines" rows="2" placeholder="Kiger RXT Ice Cool White 2"></textarea>
+          <div class="row"><button id="oAdd">Add order</button><button id="oList">Open orders</button></div>
+          <div id="oOut"></div>
+        </details>
+        <details class="sub-acc"><summary>Defects (held cars)</summary>
+          <div class="row"><input id="defVin" placeholder="VIN"><input id="defText" placeholder="defect, e.g. scratch rear door"><button id="defAdd">Hold</button></div>
+          <div id="defOut"></div>
+        </details>
+      </div>
+    </details>
+
+    <!-- ---------------------------------------------------- vehicles -->
+    <details class="acc" id="acc-vehicles">
+      <summary><span class="ic">◉</span>Vehicles<span class="badge" id="bVehicles"></span></summary>
+      <div class="body">
+        <form id="vSearch" class="grid3">
+          <input name="vin" placeholder="VIN contains">
+          <select name="model"><option value="">any model</option></select>
+          <input name="variant" placeholder="variant">
+          <input name="colour" placeholder="colour">
+          <select name="status"><option value="">in yard</option><option>PARKED</option><option>ASSIGNED</option><option>PICKED</option><option value="LOADED,SHIPPED">gone</option></select>
+          <input name="zone" placeholder="zone">
+          <input name="min_age" type="number" step="0.5" placeholder="min days">
+          <input name="max_age" type="number" step="0.5" placeholder="max days">
+          <select name="sort"><option value="age">oldest first</option><option value="distance">nearest bay</option><option value="vin">VIN</option></select>
+          <button class="primary">Search</button>
+        </form>
+        <div id="vFacets" class="sub"></div>
+        <div id="vResults"></div>
+        <div id="vDetail"></div>
+        <details class="sub-acc"><summary>Add a vehicle (VIN allocation)</summary>
+          <form id="vAdd" class="grid2">
+            <label>VIN <span class="row"><input name="vin" value="auto"><button type="button" id="vAlloc" title="Allocate a new VIN">New</button></span></label>
+            <label>Brand <input name="brand" value="Renault"></label>
+            <label>Model <select name="model"></select></label>
+            <label>Variant <select name="variant"></select></label>
+            <label>Colour <select name="colour"></select></label>
+            <label>Category <input name="category" placeholder="general"></label>
+            <label>Slot (empty = automatic) <span class="row"><input name="slot_id" placeholder="click map"><button type="button" id="vPickSlot" title="Pick on the map">◎</button></span></label>
+            <label class="chk"><input type="checkbox" name="drive"> driver drives it in</label>
+            <button class="primary">Add &amp; park</button>
+          </form>
+          <div id="vAddOut" class="sub"></div>
+        </details>
+        <details class="sub-acc"><summary>VIN ledger</summary>
+          <div class="row"><button id="ledgerBtn">Recent transactions</button><button id="reconBtn">Reconcile</button></div>
+          <div id="ledgerOut"></div>
+        </details>
+      </div>
+    </details>
+
+    <!-- ---------------------------------------------------- closures -->
+    <details class="acc" id="acc-closures">
+      <summary><span class="ic">⛔</span>Closures &amp; capacity<span class="badge" id="bClosures"></span></summary>
+      <div class="body">
+        <div class="row wrap">
+          <button id="drawZone" class="primary" title="Draw a polygon: construction or restricted zone">▱ Draw zone</button>
+          <button id="pickSlots" title="Click slots on the map (shift-drag to box-select)">☐ Select slots</button>
+          <button id="pickLane" title="Click a lane on the map">╱ Select lane</button>
+        </div>
+        <div id="closureForm" class="card soft" hidden>
+          <div class="sub" id="closureTarget"></div>
+          <div class="grid2">
+            <label>Kind <select id="cKind"><option>construction</option><option>maintenance</option><option>restricted</option><option>event</option><option>other</option></select></label>
+            <label>Mode <select id="cMode"><option value="temporary">temporary</option><option value="permanent">permanent</option></select></label>
+            <label>Start (empty = now) <input id="cStart" type="datetime-local"></label>
+            <label>End <input id="cEnd" type="datetime-local"></label>
+          </div>
+          <label>Reason <input id="cReason" placeholder="e.g. resurfacing row R03"></label>
+          <details><summary>Temporary diversion (lane rules while closed)</summary>
+            <div class="sub">One per line: <code>LANE_ID direction access speed</code>, e.g. <code>L052 two_way all 10</code></div>
+            <textarea id="cDiversion" rows="3"></textarea>
+          </details>
+          <div class="row"><button id="cPreview">Preview impact</button><button id="cApply" class="primary">Apply closure</button><button id="cCancel">Cancel</button></div>
+          <div id="previewOut"></div>
+        </div>
+        <h4>Closures <span class="muted" id="closureCount"></span></h4>
+        <div id="closureList"></div>
+        <h4>Parking lot capacity</h4>
+        <div class="row"><input id="zoneId" placeholder="Z01"><input id="zoneCap" type="number" min="0" placeholder="capacity"><button id="zoneCapBtn">Set</button><button id="zoneCapClr">Clear</button></div>
+        <h4>Slot category</h4>
+        <div class="row"><input id="slotCat" placeholder="export / premium / hold"><button id="slotCatBtn">Apply to selected</button></div>
+      </div>
+    </details>
+
+    <!-- ---------------------------------------------------- routes -->
+    <details class="acc" id="acc-lanes">
+      <summary><span class="ic">⇄</span>Routes &amp; lane rules<span class="badge" id="bLanes"></span></summary>
+      <div class="body">
+        <h4>Selected lane</h4>
+        <div id="laneInfo" class="sub">Click a lane on the map.</div>
+        <div id="laneForm" hidden>
+          <div class="grid3">
+            <label>Direction <select id="lDir"><option value="as_built">as built</option><option value="two_way">two-way</option><option value="forward">one-way (drawn)</option><option value="reverse">one-way (reversed)</option></select></label>
+            <label>Speed km/h <input id="lSpeed" type="number" min="1" max="80" placeholder="default"></label>
+            <label>Access <select id="lAccess"><option value="all">all vehicles</option><option value="car_only">car only</option><option value="truck_only">truck only</option><option value="no_entry">no entry</option><option value="emergency_only">emergency only</option><option value="restricted">restricted</option></select></label>
+          </div>
+          <div class="row wrap"><button id="lApply" class="primary">Apply rule</button><button id="lFlip">⇄ Next direction</button><button id="lClear">Clear rule</button><button id="lClose">Close lane…</button></div>
+          <div id="laneOut"></div>
+        </div>
+        <h4>Route planner <span class="muted">(waypoints: comma-separated stops)</span></h4>
+        <div class="grid2">
+          <label>From <input id="rFrom" value="entry" placeholder="entry | exit | bay:B1 | slot:ID | vin:VIN"></label>
+          <label>To <input id="rTo" value="bay:B1"></label>
+          <label>Via <input id="rVia" placeholder="slot:Z01-R03-012, bay:B2"></label>
+          <label>Vehicle <select id="rCls"><option>car</option><option>truck</option><option>emergency</option></select></label>
+        </div>
+        <div class="row"><label class="chk"><input type="checkbox" id="rIgnore"> ignore runtime rules</label><button id="rGo" class="primary">Route</button><button id="rClear">Clear</button></div>
+        <div id="routeOut" class="sub"></div>
+        <h4>Network check</h4>
+        <button id="netCheck">Validate connectivity</button>
+        <div id="netOut"></div>
+        <h4>Lane rules in force</h4>
+        <div id="ruleList"></div>
+      </div>
+    </details>
+
+    <!-- ---------------------------------------------------- layout editor -->
+    <details class="acc" id="acc-layout">
+      <summary><span class="ic">✎</span>Layout editor (GIS)<span class="badge" id="bLayout"></span></summary>
+      <div class="body">
+        <div class="sub">Edits a draft of the plant layout. Nothing changes in the twin until you <b>Save</b> (planner) and <b>Publish</b> (admin). Snapping is on.</div>
+        <div class="row"><button id="edLoad" class="primary">Edit layout</button><button id="edExitBtn">Back to live map</button><button id="edUndo" class="icon" title="Undo (Ctrl+Z)">↶</button><button id="edRedo" class="icon" title="Redo (Ctrl+Y)">↷</button><span class="muted" id="edDirty"></span></div>
+        <div id="edTools" hidden>
+          <h4>Draw</h4>
+          <div class="row wrap">
+            <button data-draw="slot">▭ Slot</button><button data-draw="lot">▱ Lot (auto slots)</button><button data-draw="lane">╱ Route</button>
+            <button data-draw="obstruction">▰ Obstruction</button><button data-draw="boundary">⬠ Boundary</button><button data-draw="crop">✂ Crop to polygon</button>
+            <button data-draw="entry_gate">● Car entry</button><button data-draw="exit_gate">● Truck gate</button><button data-draw="obl_bay">● Loading bay</button><button data-draw="truck_loading_area">▱ Loading zone</button>
+          </div>
+          <div class="grid3" id="newDefaults">
+            <label>Slot type <select id="dType"><option>SUV</option><option selected>SEDAN</option><option>HATCHBACK</option></select></label>
+            <label>Zone id <input id="dZone" placeholder="auto"></label>
+            <label>Lot capacity <input id="dCap" type="number" placeholder="= slots"></label>
+            <label>Route direction <select id="dDir"><option value="two_way">two-way</option><option value="one_way">one-way</option></select></label>
+            <label>Route speed <input id="dSpeed" type="number" value="15"></label>
+          </div>
+          <h4>Selected feature</h4>
+          <div id="edSel" class="sub">Click a feature.</div>
+          <h4>Check &amp; save</h4>
+          <div class="row wrap"><button id="edValidate">Validate</button><button id="edDiff">Diff vs live</button><button id="edSave" class="primary">Save draft</button><button id="edPublish" class="danger">Publish to twin</button></div>
+          <div id="edOut"></div>
+          <h4>Import / export / history</h4>
+          <div class="row wrap"><a id="edExport" href="/ops/layout/export" class="btn">Export bundle</a><label class="btn">Import… <input type="file" id="edImport" accept=".json,.geojson" hidden></label><button id="edHist">Versions</button></div>
+          <div id="edHistOut"></div>
+        </div>
+      </div>
+    </details>
+
+    <!-- ---------------------------------------------------- drivers -->
+    <details class="acc" id="acc-drivers">
+      <summary><span class="ic">☺</span>Drivers<span class="badge" id="bDrivers"></span></summary>
+      <div class="body">
+        <div id="drvCap"></div>
+        <div class="row"><input id="dId" placeholder="DO13"><input id="dName" placeholder="name"><select id="dPool"><option>outbound</option><option>inbound</option></select><button id="dAdd">Add</button></div>
+        <div id="drvTable"></div>
+      </div>
+    </details>
+
+    <!-- ---------------------------------------------------- audit -->
+    <details class="acc" id="acc-audit">
+      <summary><span class="ic">☰</span>Conflicts, moves &amp; audit<span class="badge" id="bAudit"></span></summary>
+      <div class="body">
+        <div class="row"><button id="cfScan">Scan conflicts</button><button id="mvBtn">Active moves</button></div>
+        <div id="cfOut"></div><div id="mvOut"></div>
+        <h4>Audit log</h4>
+        <div class="row"><input id="auFilter" placeholder="action contains (closure, vehicle, truck, layout…)"><button id="auBtn">Show</button></div>
+        <div id="auOut"></div>
+      </div>
+    </details>
+
+    <!-- ---------------------------------------------------- simulation -->
+    <details class="acc" id="acc-sim">
+      <summary><span class="ic">⚙</span>Simulation &amp; mode</summary>
+      <div class="body">
+        <div class="kv" id="simInfo"></div>
+        <div class="grid2">
+          <label>Allocation policy <select id="policy"><option value="optimised">optimised</option><option value="baseline">baseline (nearest free)</option></select></label>
+          <label>Operating mode <button id="modeBtn" title="Demo simulation ↔ live operations (admin)">Switch…</button></label>
+        </div>
+        <details class="sub-acc"><summary>What-if run (fast, in the background)</summary>
+          <form id="whatif" class="grid3">
+            <label>Outbound drivers <input name="drivers_outbound" type="number"></label>
+            <label>Inbound drivers <input name="drivers_inbound" type="number"></label>
+            <label>Truck capacity <input name="truck_capacity" type="number"></label>
+            <label>Days <input name="days" type="number" value="1" step="0.5"></label>
+            <label>w1 dist <input name="w1" type="number" step="0.1"></label><label>w2 age <input name="w2" type="number" step="0.1"></label>
+            <label>w3 type <input name="w3" type="number" step="0.1"></label><label>w4 block <input name="w4" type="number" step="0.1"></label>
+            <button class="primary">Run</button>
+          </form>
+          <div id="wiStatus" class="sub"></div><div id="wiResult"></div>
+        </details>
+        <div class="sub">Raw APIs: <a href="/docs" target="_blank">/docs</a> · standalone 3D: <a href="/3d/app/index.html" target="_blank">/3d/app</a></div>
+      </div>
+    </details>
+  </aside>
+</main>
+<div id="toast" hidden role="status"></div>
+<div id="tip" hidden></div>
+<script src="/ops/vendor/leaflet.js"></script>
+<script src="/ops/vendor/leaflet-geoman.min.js"></script>
+<script src="/ui/app.js"></script>
+<script src="/ui/board.js"></script>
+</body>
+</html>

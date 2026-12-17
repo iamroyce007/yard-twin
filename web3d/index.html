@@ -85,11 +85,14 @@
 
     <article class="card">
       <h2>Layers</h2>
+      <div class="seg" id="lookSeg" title="Clean: reconstructed world (land cover, roads, buildings, trees). Photo: satellite imagery drape.">
+        <button data-look="clean" class="on">Clean 3D</button><button data-look="photo">Photo</button></div>
       <div class="toggles">
         <label><input type="checkbox" data-layer="slots" checked> Slots</label>
         <label><input type="checkbox" data-layer="lanes" checked> Lanes</label>
         <label><input type="checkbox" data-layer="bld" checked> Buildings</label>
-        <label><input type="checkbox" data-layer="ground" checked> Imagery</label>
+        <label><input type="checkbox" data-layer="ground" checked> Ground</label>
+        <label><input type="checkbox" data-layer="trees" checked> Trees</label>
         <label><input type="checkbox" data-layer="graph"> Routing graph</label>
         <label><input type="checkbox" data-layer="oneway"> One-way proposal</label>
         <label><input type="checkbox" data-layer="alt"> What-if layout</label>

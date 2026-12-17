@@ -1,6 +1,6 @@
 """Operations API (/ops/*): layout overlay and GIS editing, parking control, VIN inventory, affinity loading,
 drivers, trucks, conflicts, audit, mode. Every write checks the caller's role (ops/auth.py) and is audited.
-Interactive page: GET /ops (ops/web/). Interface summary: docs/OPS.md.
+Interactive page: the one page at / (ui/); GET /ops redirects there. Interface summary: docs/OPS.md.
 """
 from __future__ import annotations
 
@@ -28,7 +28,6 @@ from .overlay import status as closure_status
 from .store import q, x
 
 router = APIRouter(prefix="/ops")
-WEB = ROOT / "ops" / "web"
 
 
 def _lv():
@@ -94,7 +93,9 @@ def _key(ctx, k: str):
 
 @router.get("")
 def page():
-    return FileResponse(WEB / "index.html", headers={"Cache-Control": "no-cache"})
+    """The old operations console is now part of the one page at /."""
+    from fastapi.responses import RedirectResponse
+    return RedirectResponse("/")
 
 
 @router.get("/whoami")
@@ -396,19 +397,31 @@ def overlay_op(op: str, request: Request):
 # ============================================================================ routing
 @router.get("/route")
 def route(request: Request, from_: str = Query(..., alias="from"), to: str = Query(...), cls: str = "car",
-          ignore_rules: bool = False):
+          ignore_rules: bool = False, via: str = ""):
+    """Shortest legal route; `via` = comma-separated waypoints (same key forms as from/to), visited in order."""
     require(request, "view")
     lv, ctx = _ctx()
     if cls not in ("car", "truck", "emergency"):
         raise HTTPException(400, "cls must be car, truck or emergency")
-    a, b = _key(ctx, from_), _key(ctx, to)
+    stops = [from_] + [v.strip() for v in via.split(",") if v.strip()] + [to]
+    keys = [_key(ctx, k) for k in stops]
+    legs, xy, lanes_, metres, seconds, base_m = [], [], [], 0.0, 0.0, 0.0
     with lv.lock:
-        r = ctx.net.route(a, b, cls, rules=Rules() if ignore_rules else None)
-        base = ctx.net.route(a, b, cls, rules=Rules())
-    if not r["ok"]:
-        return dict(r, baseline_m=base.get("metres"))
-    return dict(ok=True, metres=r["metres"], seconds=r["seconds"], lanes=r["lanes"], path=ctx.yard.path_ll(r["xy"]),
-                baseline_m=base.get("metres"), detour_m=round(r["metres"] - base["metres"], 1) if base["ok"] else None)
+        for i in range(len(keys) - 1):
+            a, b = keys[i], keys[i + 1]
+            r = ctx.net.route(a, b, cls, rules=Rules() if ignore_rules else None)
+            base = ctx.net.route(a, b, cls, rules=Rules())
+            if not r["ok"]:
+                return dict(r, leg=i + 1, leg_from=stops[i], leg_to=stops[i + 1], baseline_m=base.get("metres"))
+            metres += r["metres"]
+            seconds += r["seconds"]
+            base_m += base["metres"] if base["ok"] else r["metres"]
+            pts = list(r["xy"])
+            xy += pts if not xy else pts[1:]
+            lanes_ += [ln for ln in r["lanes"] if not lanes_ or ln != lanes_[-1]]
+            legs.append(dict(frm=stops[i], to=stops[i + 1], metres=round(r["metres"], 1), seconds=round(r["seconds"], 1)))
+    return dict(ok=True, metres=round(metres, 1), seconds=round(seconds, 1), lanes=lanes_, path=ctx.yard.path_ll(xy),
+                legs=legs, baseline_m=round(base_m, 1), detour_m=round(metres - base_m, 1))
 
 
 @router.get("/network/validate")
@@ -932,6 +945,86 @@ def driver_schedule(request: Request, body: dict = Body(...)):
 
 
 # ============================================================================ trucks
+# ============================================================================ live dashboard
+@router.get("/dashboard")
+def dashboard(request: Request):
+    """Every headline number for the control room in one call (cars, trucks, drivers, slots, alerts, hourly flow)."""
+    require(request, "view")
+    lv, ctx = _ctx()
+    from . import dashboard as DB
+    with lv.lock:
+        return DB.build(ctx)
+
+
+# ============================================================================ truck builder (one truck, one car at a time)
+@router.post("/trucks")
+def truck_create(request: Request, body: dict = Body(default={})):
+    """{truck_id?, capacity (any, default 7), bay?, eta?, carrier?, dealer?, notes?}: an empty truck."""
+    ident = require(request, "truck.event")
+    lv, ctx = _ctx()
+    with lv.lock:
+        try:
+            return ctx.trucks.create(body, ident.user)
+        except (KeyError, ValueError) as e:
+            _err(e)
+
+
+@router.get("/trucks/{tid}")
+def truck_get(tid: str, request: Request):
+    require(request, "view")
+    lv, ctx = _ctx()
+    with lv.lock:
+        try:
+            return ctx.trucks.public(ctx.trucks.get(tid))
+        except KeyError as e:
+            raise HTTPException(404, str(e))
+
+
+@router.patch("/trucks/{tid}")
+def truck_patch(tid: str, request: Request, body: dict = Body(...)):
+    ident = require(request, "truck.event")
+    lv, ctx = _ctx()
+    with lv.lock:
+        try:
+            return ctx.trucks.update(tid, body, ident.user)
+        except (KeyError, ValueError) as e:
+            _err(e)
+
+
+@router.get("/trucks/{tid}/suggest")
+def truck_suggest(tid: str, request: Request, k: int = 10, model: str = ""):
+    require(request, "view")
+    lv, ctx = _ctx()
+    with lv.lock:
+        try:
+            return ctx.trucks.suggest(tid, k, model or None)
+        except KeyError as e:
+            raise HTTPException(404, str(e))
+
+
+@router.post("/trucks/{tid}/cars/add")
+def truck_add_car(tid: str, request: Request, body: dict = Body(default={})):
+    """{vin?: a named VIN, model?: best car of that model}; neither = the best car by affinity."""
+    ident = require(request, "truck.event")
+    lv, ctx = _ctx()
+    with lv.lock:
+        try:
+            return ctx.trucks.add_car(tid, body.get("vin") or None, body.get("model") or None, ident.user)
+        except (KeyError, ValueError) as e:
+            _err(e)
+
+
+@router.delete("/trucks/{tid}/cars/{vin}")
+def truck_remove_car(tid: str, vin: str, request: Request):
+    ident = require(request, "truck.event")
+    lv, ctx = _ctx()
+    with lv.lock:
+        try:
+            return ctx.trucks.remove_car(tid, vin, ident.user)
+        except (KeyError, ValueError) as e:
+            _err(e)
+
+
 @router.get("/trucks")
 def trucks(request: Request, active: bool = False):
     require(request, "view")

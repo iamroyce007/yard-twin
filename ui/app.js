@@ -1,5 +1,7 @@
 "use strict";
-/* Yard twin — operations console and GIS editor (/ops). Talks to /ops/* (ops/api.py), /yard/*, /state, WS /live. */
+/* Yard Twin: the one page (/). Live dashboard, 2D map, embedded 3D world, truck builder, vehicles, closures, routes,
+   GIS layout editor, drivers, audit and simulation control, all in one sidebar of collapsible sections.
+   Talks to /ops/* (ops/api.py), /yard/*, /state, /sim/*, /whatif and the WebSocket /live. board.js: trucks + plan board. */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -51,12 +53,12 @@ let map, canvas, clock = null, statusData = null;
 const S = { ids: [], zone: [], type: [], layers: [], idx: new Map(), status: "", closed: new Set(), cut: new Set(), sel: new Set(), hi: new Set() };
 const lanes = new Map();         // lane_id -> [polyline]
 const zones = new Map();         // zone_id -> polygon
-let opsR, liveGroup, staticGroup, overlayGroup, selGroup, routeGroup, previewGroup, issueGroup;
+let opsR, liveGroup, staticGroup, overlayGroup, selGroup, routeGroup, previewGroup, issueGroup, pathGroup, moverGroup, planGroup, yardStatic;
 let mode = null;                 // pickSlots | pickLane | pickSlotFor | drawZone
 let pickCallback = null;
 let ruleDoc = { lane_rules: {} };
 
-const COL = { F: "#3fb950", R: "#e3b341", O: "#4aa3ff", B: "#555c66" };
+const COL = { F: "#c9e7c6", R: "#f3c766", O: "#3f6fb5", B: "#555c66" };
 function slotStyle(i) {
   const id = S.ids[i];
   if (S.sel.has(id)) return { color: "#ffffff", weight: 2, fillColor: "#ffffff", fillOpacity: 0.55 };
@@ -64,14 +66,14 @@ function slotStyle(i) {
   if (S.closed.has(id)) return { color: "#f85149", weight: 1, fillColor: "#f85149", fillOpacity: 0.6 };
   if (S.cut.has(id)) return { color: "#bc8cff", weight: 1, fillColor: "#bc8cff", fillOpacity: 0.5 };
   const c = COL[S.status[i]] || "#888";
-  return { color: c, weight: 0.6, fillColor: c, fillOpacity: S.status[i] === "O" ? 0.55 : 0.25 };
+  return { color: S.status[i] === "O" ? "#22324a" : c, weight: 0.5, fillColor: c, fillOpacity: S.status[i] === "O" ? 0.85 : S.status[i] === "F" ? 0.3 : 0.75 };
 }
 function restyle(i) { const L_ = S.layers[i]; if (L_) L_.setStyle(slotStyle(i)); }
 function restyleIds(ids) { for (const id of ids) { const i = S.idx.get(id); if (i != null) restyle(i); } }
 
 async function initMap() {
   const ys = await GET("/yard/slots");
-  map = L.map("map", { preferCanvas: true, zoomControl: true, boxZoom: false }).setView(ys.center, 17);
+  map = L.map("map", { preferCanvas: true, zoomControl: true, boxZoom: false, maxZoom: 21, zoomSnap: 0, zoomDelta: 0.5, wheelPxPerZoomLevel: 120 }).setView(ys.center, 17);
   canvas = L.canvas({ padding: 0.3, tolerance: 2 });
   L.tileLayer("/tiles/{z}/{x}/{y}.jpg", { maxNativeZoom: 18, maxZoom: 21, attribution: "Esri, Maxar (prototype only)" }).addTo(map);
   map.createPane("ops").style.zIndex = 450;
@@ -83,7 +85,8 @@ async function initMap() {
   previewGroup = L.layerGroup().addTo(map);
   routeGroup = L.layerGroup().addTo(map);
   issueGroup = L.layerGroup().addTo(map);
-  const fc = await GET("/yard/static");
+  pathGroup = L.layerGroup().addTo(map); moverGroup = L.layerGroup().addTo(map); planGroup = L.layerGroup().addTo(map);
+  const fc = await GET("/yard/static"); yardStatic = fc;
   for (const f of fc.features) {
     const k = f.properties.kind;
     if (k === "lane") {
@@ -106,6 +109,9 @@ async function initMap() {
   }
   const st = await GET("/state");
   S.status = st.slot_status;
+  st.vehicles.forEach((v) => { if (v[6] !== "PARKED") upsertMover({ vin: v[0], lon: v[1], lat: v[2], st: v[6], body: v[7], kind: "car" }); });
+  st.trucks.forEach((t) => onTruck(t));
+  alertsData = st.alerts || []; renderAlerts();
   ys.slots.forEach((s, i) => {
     S.ids.push(s[0]); S.zone.push(s[1]); S.type.push(s[2]); S.idx.set(s[0], i);
     const p = L.polygon(s[4].map(ll), { renderer: canvas, ...slotStyle(i) });
@@ -174,25 +180,40 @@ function connectWS() {
   let ovTimer = null;
   ws.onmessage = (ev) => {
     const b = JSON.parse(ev.data);
+    if (b.t) setClock(b.t);
     for (const m of b.msgs) {
+      if (m.k === "pos") upsertMover(m);
+      else if (m.k === "truck") { onTruck(m); renderTrucksSoon(); }
+      else if (m.k === "loaded") removeMover(m.vin);
+      else if (m.k === "assign" && m.path && $("#showPaths").checked) {
+        const pl = L.polyline(m.path.map(ll), { renderer: canvas, color: "#2ec4b6", weight: 1.5, opacity: 0.7, dashArray: "4 3", interactive: false });
+        const old = paths.get(m.vin); if (old) pathGroup.removeLayer(old); paths.set(m.vin, pl); pathGroup.addLayer(pl);
+      }
       if (m.k === "slot" && m.i != null && m.i < S.layers.length) {
         S.status = S.status.slice(0, m.i) + m.status[0] + S.status.slice(m.i + 1); restyle(m.i);
       } else if (m.k === "overlay") { clearTimeout(ovTimer); ovTimer = setTimeout(refreshOverlay, 400); }
       else if (m.k === "layout") { toast("Layout or mode changed: reloading map data…"); setTimeout(() => location.reload(), 1200); }
-      else if (m.k === "alert" && /TRUCK|DUPLICATE|ROUTE/.test(m.type || "")) toast(m.text || m.type, m.severity === "high", 6000);
-      else if (m.k === "ops_truck" && $("#tab-loading").classList.contains("on")) renderTrucksSoon();
+      else if (m.k === "alert") { alertsData.unshift(m); if (alertsData.length > 200) alertsData.pop(); alertDirty = true;
+        if (/DUPLICATE|ROUTE_BLOCKED|BREAKDOWN/.test(m.type || "")) toast(m.text || m.type, m.severity === "high", 6000); }
+      else if (m.k === "ops_truck") renderTrucksSoon();
     }
+    if (alertDirty) { alertDirty = false; renderAlerts(); }
   };
   ws.onclose = () => setTimeout(connectWS, 2000);
 }
+let alertDirty = false;
 async function pollStatus() {
   try {
     const s = await GET("/ops/status");
     statusData = s; clock = s.clock;
-    $("#clock").textContent = s.clock.replace("T", " ") + (s.running ? (s.paused ? " ⏸" : ` · ${s.speed}×`) : " · stopped");
-    const mb = $("#modeBadge"); mb.textContent = s.mode === "live" ? "LIVE operations" : "demo simulation"; mb.className = "pill " + s.mode;
+    setClock(s.clock);
+    $("#btnPause").textContent = !s.running || s.paused ? "▶" : "⏸"; $("#btnPause").title = !s.running ? "Start the twin" : s.paused ? "Resume" : "Pause";
+    if (document.activeElement !== $("#speed")) { const o = [...$("#speed").options].find((x) => +x.value === +s.speed); if (o) $("#speed").value = o.value; }
+    const mb = $("#modeBadge"); mb.textContent = s.mode === "live" ? "LIVE operations" : "Demo simulation"; mb.className = "badge " + s.mode;
     const sl = s.slots;
-    $("#statusLine").textContent = `usable ${sl.usable}/${sl.base_usable} · closed ${sl.closed} · cut off ${sl.cut_off} · in yard ${s.inventory.in_yard} · moves ${s.active_moves} · drivers ${s.drivers.max_simultaneous_moves} free`;
+    $("#simInfo").innerHTML = `<span>Twin</span><span>${s.running ? (s.paused ? "paused" : `running at ${s.speed}×`) : "stopped"}</span><span>Mode</span><span>${esc(s.mode)}</span>
+      <span>Usable slots</span><span>${sl.usable} of ${sl.base_usable} (closed ${sl.closed}, cut off ${sl.cut_off})</span><span>Active moves</span><span>${s.active_moves}</span>
+      <span>Max moves now</span><span>${s.drivers.max_simultaneous_moves} (drivers free)</span><span>Next closure change</span><span>${esc((s.next_change || "—").replace("T", " "))}</span>`;
   } catch (e) { /* toast already shown */ }
 }
 
@@ -209,10 +230,12 @@ async function onSlotClick(i, e) {
     ${d.closed ? '<br><b class="bad">closed</b> ' + d.closures.map((c) => esc(c.id)).join(", ") : ""}${d.cut_off ? '<br><b class="warn">no route under current closures</b>' : ""}
     ${!d.base_usable ? '<br><span class="muted">not usable (unreachable / overlap)</span>' : ""}
     <br>${d.dist_to_obl_m ?? "—"} m to the bays<br>
+    ${d.occupant && window.B && B.sel ? `<button data-act="truck" class="primary">＋ Add to ${esc(B.sel)}</button>` : ""}
     <button data-act="close">Close slot…</button><button data-act="sel">Select</button><button data-act="zone">Zone ${esc(d.zone_id)}</button>`;
   const pop = L.popup().setLatLng(e.latlng).setContent(html).openOn(map);
   const el = pop.getElement();
   el.querySelector("[data-vin]")?.addEventListener("click", (ev) => { ev.preventDefault(); showTab("vehicles"); showVehicle(d.occupant); });
+  el.querySelector('[data-act="truck"]')?.addEventListener("click", () => { map.closePopup(); B.addCar({ vin: d.occupant }); });
   el.querySelector('[data-act="close"]').addEventListener("click", () => { map.closePopup(); showTab("closures"); S.sel = new Set([id]); restyle(i); pending = { slot_ids: [id] }; openClosureForm(); });
   el.querySelector('[data-act="zone"]').addEventListener("click", () => { map.closePopup(); showTab("closures"); $("#zoneId").value = d.zone_id; });
   el.querySelector('[data-act="sel"]').addEventListener("click", () => { map.closePopup(); showTab("closures"); setMode("pickSlots"); S.sel.add(id); restyle(i); updatePending(); });
@@ -331,12 +354,14 @@ function renderRules(ov) {
 }
 async function routeTest() {
   routeGroup.clearLayers();
-  const q = new URLSearchParams({ from: $("#rFrom").value, to: $("#rTo").value, cls: $("#rCls").value, ignore_rules: $("#rIgnore").checked });
+  const q = new URLSearchParams({ from: $("#rFrom").value, to: $("#rTo").value, via: $("#rVia").value, cls: $("#rCls").value, ignore_rules: $("#rIgnore").checked });
   const d = await GET("/ops/route?" + q);
-  if (!d.ok) { put("#routeOut", `<b class="bad">${esc(d.reason)}</b>`); return; }
+  if (!d.ok) { put("#routeOut", `<b class="bad">${esc(d.reason)}</b>${d.leg ? ` (leg ${d.leg}: ${esc(d.leg_from)} → ${esc(d.leg_to)})` : ""}`); return; }
   const pl = L.polyline(d.path.map(ll), { color: "#2ec4b6", weight: 5, opacity: 0.9 }).addTo(routeGroup);
   map.fitBounds(pl.getBounds(), { maxZoom: 19 });
-  put("#routeOut", `${fmtM(d.metres)} · ${fmtS(d.seconds)}${d.detour_m ? ` · <b class="warn">detour +${fmtM(d.detour_m)}</b> vs no rules` : ""}<br><span class="muted">lanes: ${d.lanes.map(esc).join(" → ")}</span>`);
+  put("#routeOut", `${fmtM(d.metres)} · ${fmtS(d.seconds)}${d.detour_m ? ` · <b class="warn">detour +${fmtM(d.detour_m)}</b> vs no rules` : ""}
+    ${d.legs?.length > 1 ? "<br>" + d.legs.map((lg, i) => `leg ${i + 1}: ${esc(lg.frm)} → ${esc(lg.to)} ${fmtM(lg.metres)}`).join("<br>") : ""}<br><span class="muted">lanes: ${d.lanes.map(esc).join(" → ")}</span>`);
+  post3d({ type: "fly", ...enuOf(d.path[Math.floor(d.path.length / 2)]), dist: Math.min(900, Math.max(150, d.metres * 0.6)) });
 }
 async function netCheck() {
   issueGroup.clearLayers();
@@ -568,6 +593,7 @@ async function searchVehicles(ev) {
 async function showVehicle(vin) {
   const v = await GET(`/ops/vehicles/${vin}`);
   if (v.lonlat) { map.setView(ll(v.lonlat), Math.max(map.getZoom(), 19)); const old = [...S.hi]; S.hi = new Set(v.slot_id ? [v.slot_id] : []); restyleIds([...old, ...S.hi]); }
+  post3d({ type: "select", vin }); openAcc("vehicles", false);
   const el = document.createElement("div");
   el.className = "card";
   el.innerHTML = `<b>${esc(v.vin)}</b> · ${esc(v.brand)} ${esc(v.model)} ${esc(v.variant)}
@@ -654,43 +680,9 @@ async function planTruck() {
     truck_id: $("#tId").value || undefined, carrier: $("#tCarrier").value || undefined, dispatch: $("#tDispatch").checked };
   const lines = parseLines($("#tLines").value); if (lines.length) body.lines = lines;
   const t = await POST("/ops/trucks/plan", body);
-  renderPlan(t); renderTrucks();
-}
-function renderPlan(t) {
-  const el = document.createElement("div"); el.className = "card";
-  const p = t.predicted;
-  el.innerHTML = `<b>${esc(t.truck_id)}</b> · bay ${esc(t.bay)} · ${esc(t.status)} · ${t.planned} cars · ${t.drivers} drivers
-    ${t.driver_shortage ? `<b class="warn">driver shortage: ${p.drivers_available} available, ${p.drivers_needed} wanted</b>` : ""}
-    <div class="kv"><span>Predicted TAT</span><span>${p.tat_min} min (to bay ${p.to_bay_min}, picking ${p.picking_min}, loading done ${p.loading_end_min})</span><span>Pickup distance</span><span>${fmtM(p.distance_m)}</span></div>
-    ${t.shortages?.length ? `<div class="bad">Short: ${t.shortages.map((s) => `${s.missing} × ${esc(s.line.model)} ${esc(s.line.variant || "")} ${esc(s.line.colour || "")}`).join("; ")}</div>` : ""}
-    ${t.status === "PLANNED" ? `<button data-a="dispatch" class="primary">Dispatch</button>` : ""}`;
-  el.appendChild(table([["Seq", "load_seq"], ["Deck", "deck_pos"], ["VIN", "vin"], ["Slot", "slot_id"], ["Affinity", "affinity"], ["Order", "order"], ["Driver", (r) => r.driver_id || (r.driver_slot ? "#" + r.driver_slot : "")], ["At bay", (r) => fmtS(r.eta_at_bay_s)], ["Status", "status"]], t.cars, (r) => showTabVehicle(r.vin)));
-  el.querySelector('[data-a="dispatch"]')?.addEventListener("click", async () => { renderPlan(await POST(`/ops/trucks/${t.truck_id}/dispatch`)); renderTrucks(); });
-  put("#tPlanOut", el);
+  toast(`${t.truck_id}: ${t.planned} cars planned at bay ${t.bay}`); B.select(t.truck_id);
 }
 function showTabVehicle(vin) { showTab("vehicles"); showVehicle(vin); }
-let truckTimer = null;
-function renderTrucksSoon() { clearTimeout(truckTimer); truckTimer = setTimeout(renderTrucks, 500); }
-async function renderTrucks() {
-  const d = await GET("/ops/trucks");
-  const rows = d.trucks.slice().reverse();
-  const t = table([["Truck", (r) => `<b>${esc(r.truck_id)}</b>${r.replaces ? `<br><span class=muted>for ${esc(r.replaces)}</span>` : ""}`], ["Bay", "bay"], ["Status", (r) => `<span class="${r.status === "BROKEN" || r.status === "ROUTE_BLOCKED" ? "bad" : r.status === "DELAYED" ? "warn" : ""}">${esc(r.status)}</span>`],
-    ["Cars", (r) => `${r.loaded}/${r.planned}`], ["ETA", (r) => esc((r.eta || "").slice(11, 16))],
-    ["", (r) => ["PLANNED", "DELAYED"].includes(r.status) ? `<button data-op="dispatch" data-id="${r.truck_id}">Go</button><button data-op="cars" data-id="${r.truck_id}">#</button><button data-op="delay" data-id="${r.truck_id}">Delay</button><button data-op="cancel" data-id="${r.truck_id}">✕</button><button data-op="breakdown" data-id="${r.truck_id}">⚠</button>`
-      : ["ARRIVING", "WAITING", "AT_BAY", "LOADING", "ROUTE_BLOCKED"].includes(r.status) ? `<button data-op="delay" data-id="${r.truck_id}">Delay</button><button data-op="breakdown" data-id="${r.truck_id}" class="danger">Breakdown</button>` : ""]],
-  rows, (r) => renderPlan(r));
-  $$("button[data-op]", t).forEach((b) => b.addEventListener("click", async () => {
-    const id = b.dataset.id, op = b.dataset.op; let body = {};
-    if (op === "delay") { const m = prompt("Delay in minutes", "30"); if (!m) return; body = { minutes: +m, reason: prompt("Reason", "traffic") || "" }; }
-    if (op === "cars") { const n = prompt("Number of cars to load", "6"); if (!n) return; body = { n_cars: +n }; }
-    if (op === "breakdown") { const alt = prompt("Alternative truck id (empty = best available or a standby truck)", ""); if (alt === null) return; body = { alternative: alt || undefined, unload: true }; }
-    if (op === "cancel" && !confirm(`Cancel ${id} and release its cars?`)) return;
-    const r = await POST(`/ops/trucks/${id}/${op}`, body);
-    if (op === "breakdown") toast(`${id}: ${r.transferred.length} cars to ${r.alternative || "—"}, ${r.returned_to_yard.length} back to yard, ${r.left_in_slot.length} left in slot`, false, 8000);
-    renderTrucks();
-  }));
-  put("#truckList", rows.length ? t : '<div class="sub">No trucks yet.</div>');
-}
 async function loadAffinity() {
   affSettings = await GET("/ops/affinity/settings");
   $("#affWeights").innerHTML = affSettings.terms.map((k) => `<label>${k}<input type="number" step="0.05" min="0" data-w="${k}" value="${affSettings.weights[k]}"></label>`).join("");
@@ -748,17 +740,23 @@ async function auditLog() {
     ["Detail", (r) => `<span class="muted">${esc(JSON.stringify(r.detail || "").slice(0, 160))}</span>`]], d.rows));
 }
 
-// ============================================================================ tabs + wiring
-function showTab(name) {
-  $$("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === name));
-  $$(".tab").forEach((t) => t.classList.toggle("on", t.id === "tab-" + name));
-  if (name !== "layout") edExit(); else if (editor.fc && !editor.on) { editor.on = true; map.removeLayer(liveGroup); map.removeLayer(staticGroup); map.removeLayer(overlayGroup); editor.group.addTo(map); }
-  if (name === "loading") { renderTrucks(); if (!affSettings) loadAffinity(); }
+// ============================================================================ accordion sidebar + wiring
+const ACC = { closures: "closures", lanes: "lanes", layout: "layout", vehicles: "vehicles", loading: "trucks", trucks: "trucks", drivers: "drivers", audit: "audit", overview: "overview", sim: "sim" };
+function accOpen(name) { return $(`#acc-${ACC[name] || name}`)?.open; }
+function openAcc(name, scroll = true) {
+  const d = $(`#acc-${ACC[name] || name}`); if (!d) return;
+  if (!d.open) d.open = true;
+  if (scroll) setTimeout(() => d.scrollIntoView({ behavior: "smooth", block: "start" }), 30);
+}
+const showTab = (name) => openAcc(name);
+function onAccToggle(name, open) {
+  if (!open) { if (name === "layout") edExit(); return; }
+  if (name === "trucks") { renderTrucks(); if (!affSettings) loadAffinity(); }
   if (name === "drivers") renderDrivers();
   if (name === "audit") { scanConflicts(); activeMoves(); auditLog(); }
 }
 function wire() {
-  $$("#tabs button").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.tab)));
+  $$("details.acc").forEach((d) => d.addEventListener("toggle", () => onAccToggle(d.id.slice(4), d.open)));
   $("#role").value = localStorage.getItem("ops.role") || "planner"; $("#user").value = localStorage.getItem("ops.user") || "operator1";
   $("#role").addEventListener("change", () => localStorage.setItem("ops.role", $("#role").value));
   $("#user").addEventListener("change", () => localStorage.setItem("ops.user", $("#user").value));
@@ -789,7 +787,8 @@ function wire() {
   $("#rClear").addEventListener("click", () => { routeGroup.clearLayers(); put("#routeOut", ""); });
   $("#netCheck").addEventListener("click", netCheck);
   // editor
-  $("#edLoad").addEventListener("click", () => edLoad());
+  $("#edLoad").addEventListener("click", () => { if (editor.fc && !editor.on && !editor.dirty) { editor.on = true; map.removeLayer(liveGroup); map.removeLayer(staticGroup); map.removeLayer(overlayGroup); editor.group.addTo(map); $("#edTools").hidden = false; } else edLoad(); });
+  $("#edExitBtn").addEventListener("click", () => edExit());
   $("#edUndo").addEventListener("click", edUndo); $("#edRedo").addEventListener("click", edRedo);
   document.addEventListener("keydown", (e) => { if (!editor.on || !(e.ctrlKey || e.metaKey) || e.target.tagName === "INPUT") return; if (e.key === "z") { e.preventDefault(); edUndo(); } if (e.key === "y") { e.preventDefault(); edRedo(); } });
   $$("[data-draw]").forEach((b) => b.addEventListener("click", () => edStartDraw(b.dataset.draw)));
@@ -806,7 +805,6 @@ function wire() {
   $("#ledgerBtn").addEventListener("click", async () => { const d = await GET("/ops/ledger?limit=100"); put("#ledgerOut", `<div class="sub">${esc(JSON.stringify(d.totals))}</div>`); $("#ledgerOut").appendChild(table([["#", "txn_id"], ["When", "ts"], ["VIN", "vin"], ["Txn", "txn"], ["Bal", "balance_after"], ["Reason", "reason"], ["By", "user"]], d.rows)); });
   $("#reconBtn").addEventListener("click", async () => { const d = await GET("/ops/ledger/reconcile"); put("#ledgerOut", `<div class="card ${d.ok ? "ok" : "bad"}">${d.ok ? "Ledger matches the yard" : "Mismatch"}: ${d.in_state} cars in the twin, ${d.in_ledger} with balance 1${d.missing_in_ledger.length ? "<br>missing in ledger: " + d.missing_in_ledger.map(esc).join(", ") : ""}${d.ledger_only.length ? "<br>ledger only: " + d.ledger_only.map(esc).join(", ") : ""}</div>`); });
   // loading
-  $$("#nCarsRow button").forEach((b) => b.addEventListener("click", () => { $("#nCars").value = b.dataset.n; $$("#nCarsRow button").forEach((x) => x.classList.toggle("on", x === b)); }));
   $("#tPlan").addEventListener("click", planTruck);
   $("#affSave").addEventListener("click", saveAffinity); $("#affRank").addEventListener("click", rankAffinity);
   $("#oAdd").addEventListener("click", addOrder); $("#oList").addEventListener("click", listOrders);
@@ -814,15 +812,211 @@ function wire() {
   $("#cfScan").addEventListener("click", scanConflicts); $("#mvBtn").addEventListener("click", activeMoves); $("#auBtn").addEventListener("click", auditLog);
 }
 
+// ============================================================================ live movers, trucks, alerts (2D)
+const BODY_R = { SUV: 2.6, SEDAN: 2.3, HATCHBACK: 2.0 };
+const movers = new Map(), paths = new Map(), trucksData = new Map();
+let alertsData = [];
+function upsertMover(m) {
+  const truck = m.kind === "truck", key = truck ? "truck:" + m.truck_id : m.vin;
+  if (m.st === "PARKED" || m.st === "LOADED") { removeMover(key); return; }
+  if (m.lat == null) return;
+  let mk = movers.get(key);
+  if (!mk) {
+    mk = L.circleMarker([m.lat, m.lon], { renderer: canvas, radius: truck ? 7 : (BODY_R[m.body] || 2.3) + 1.5, color: truck ? "#111" : "#fff", weight: 1,
+      fillColor: truck ? "#ff7f0e" : m.st === "PICKED" ? "#e63946" : "#2ec4b6", fillOpacity: 1 });
+    mk.bindTooltip(truck ? `Truck ${m.truck_id}` : m.vin);
+    mk.on("click", (e) => { L.DomEvent.stop(e); truck ? B.select(m.truck_id, true) : showVehicle(m.vin); });
+    movers.set(key, mk);
+    if (truck || $("#showCars").checked) moverGroup.addLayer(mk);
+  } else {
+    mk.setLatLng([m.lat, m.lon]);
+    if (!truck) mk.setStyle({ fillColor: m.st === "PICKED" ? "#e63946" : "#2ec4b6" });
+  }
+}
+function removeMover(key) {
+  const mk = movers.get(key); if (mk) { moverGroup.removeLayer(mk); movers.delete(key); }
+  const p = paths.get(key); if (p) { pathGroup.removeLayer(p); paths.delete(key); }
+}
+function onTruck(t) {
+  trucksData.set(t.truck_id, Object.assign(trucksData.get(t.truck_id) || {}, t));
+  if (t.status === "OUT") { removeMover("truck:" + t.truck_id); return; }
+  if (t.lat != null) upsertMover({ kind: "truck", truck_id: t.truck_id, lat: t.lat, lon: t.lon, st: t.status });
+}
+const SEV = { high: "high", medium: "medium", low: "low" };
+function renderAlerts() {
+  const n = alertsData.filter((a) => a.severity === "high").length;
+  $("#alerts").innerHTML = alertsData.slice(0, 40).map((a, k) => `<li data-k="${k}"><span class="t">${esc((a.ts || "").slice(5, 16).replace("T", " "))}</span>
+    <span><span class="sev ${SEV[a.severity] || "low"}">${esc((a.severity || "info").toUpperCase())}</span><b>${esc(a.type)}</b> ${esc(a.text || "")}</span></li>`).join("") || '<li class="muted">No alerts.</li>';
+  $$("#alerts li[data-k]").forEach((li) => (li.onclick = () => {
+    const a = alertsData[+li.dataset.k];
+    if (a.lat != null) { map.setView([a.lat, a.lon], 19); L.popup().setLatLng([a.lat, a.lon]).setContent(`<b>${esc(a.type)}</b><br>${esc(a.text || "")}`).openOn(map); }
+    if (a.vin) showVehicle(a.vin);
+  }));
+  $("#bOverview").textContent = n ? `${n} high` : "";
+}
+function setClock(t) {
+  if (!t) return; clock = t.slice(0, 19);
+  const st = statusData; $("#clock").textContent = clock.replace("T", "  ");
+}
+
+// ============================================================================ 3D world (embedded /3d/app?embed) + view switch
+let origin = null, frame3d = null, ready3d = false;
+const q3d = [];
+function post3d(m) { if (!frame3d) return; if (!ready3d) { q3d.push(m); return; } frame3d.contentWindow.postMessage(m, location.origin); }
+function enuOf(lonlat) {
+  if (!origin || !lonlat) return { x: 0, y: 0 };
+  const a = 6378137, e2 = 6.69437999014e-3, p = origin.lat0 * Math.PI / 180, s = Math.sin(p);
+  const N = a / Math.sqrt(1 - e2 * s * s), M = a * (1 - e2) / Math.pow(1 - e2 * s * s, 1.5);
+  return { x: (lonlat[0] - origin.lon0) * Math.PI / 180 * N * Math.cos(p), y: (lonlat[1] - origin.lat0) * Math.PI / 180 * M };
+}
+addEventListener("message", (e) => {
+  if (e.origin !== location.origin || e.data?.src !== "yard3d") return;
+  const m = e.data;
+  if (m.type === "ready") { ready3d = true; while (q3d.length) post3d(q3d.shift()); $$("#look3d button").forEach((b) => b.classList.toggle("on", b.dataset.look === m.look)); }
+  if (m.type === "select" && m.vin && m.vin.length === 17) showVehicle(m.vin);
+  if (m.type === "look") $$("#look3d button").forEach((b) => b.classList.toggle("on", b.dataset.look === m.look));
+});
+function setView(v) {
+  $("#main").className = "v-" + v;
+  $$("#viewSeg button").forEach((b) => b.classList.toggle("on", b.dataset.view === v));
+  if (v !== "map" && !frame3d) { frame3d = $("#view3d"); frame3d.src = "/3d/app/index.html?embed=1"; }
+  localStorage.setItem("yt.view", v);
+  setTimeout(() => map && map.invalidateSize(), 60);
+  if (v !== "map" && map) { const c = map.getCenter(); post3d({ type: "fly", ...enuOf([c.lng, c.lat]), dist: Math.max(120, 40 * Math.pow(2, 20 - map.getZoom())) }); }
+}
+
+// ============================================================================ live dashboard (KPI strip + overview section)
+const fmtN = (n) => (n == null ? "—" : Number(n).toLocaleString());
+let lastDash = null;
+function kpi(id, val, sub) {
+  const el = $("#" + id), s = String(val);
+  if (el.textContent !== s) { el.textContent = s; const k = el.closest(".kpi"); if (lastDash) { k.classList.remove("flash"); void k.offsetWidth; k.classList.add("flash"); } }
+  if (sub != null) $("#" + id + "Sub").innerHTML = sub;
+}
+async function pollDash() {
+  let d; try { d = await (await fetch("/ops/dashboard", { headers: headers() })).json(); } catch { return; }
+  if (!d || !d.cars) return;
+  const c = d.cars, t = d.trucks, dr = d.drivers, sl = d.slots;
+  kpi("kInYard", fmtN(c.in_yard), `${fmtN(c.parked)} parked · ${c.incoming_to_slot} to slot · ${c.being_picked} picked`);
+  kpi("kIn", fmtN(c.incoming_today), `arrivals since 00:00`);
+  kpi("kOut", fmtN(c.outgoing_today), `${fmtN(c.shipped_total)} shipped in total`);
+  kpi("kTrucks", fmtN(t.in_yard), `${t.arriving} arriving · ${t.waiting} waiting · ${t.departed_today} out today`);
+  kpi("kLoading", fmtN(t.at_bay + t.loading), `${t.planned} planned${t.delayed ? ` · <span class="warn">${t.delayed} delayed</span>` : ""}${t.broken ? ` · <span class="bad">${t.broken} broken</span>` : ""}`);
+  kpi("kDrivers", fmtN(dr.free), `in ${dr.inbound.free}/${dr.inbound.on_shift} · out ${dr.outbound.free}/${dr.outbound.on_shift}`);
+  kpi("kSlots", fmtN(sl.free), `${sl.occupancy_pct}% full · ${fmtN(sl.usable)} usable`); $("#kOcc").style.width = sl.occupancy_pct + "%";
+  kpi("kTat", t.tat_mean_min == null ? "—" : t.tat_mean_min.toFixed(0) + " min", t.tat_p90_min == null ? "no trucks finished yet" : `P90 ${t.tat_p90_min.toFixed(0)} min`);
+  kpi("kClos", `${d.closures.active} · ${d.alerts.last_hour}`, `${d.closures.scheduled} scheduled · ${d.alerts.high ? `<span class="bad">${d.alerts.high} high</span>` : "0 high"} last hour`);
+  $("#bClosures").textContent = d.closures.active ? `${d.closures.active} active` : "";
+  $("#bDrivers").textContent = `${dr.free} free`;
+  $("#bVehicles").textContent = fmtN(c.in_yard);
+  if (accOpen("overview")) renderOverview(d);
+  lastDash = d;
+}
+function renderOverview(d) {
+  hourly($("#chHourly"), d.hourly);
+  const t = d.trucks;
+  const chip = (n, l, cls = "") => `<span class="chip ${n && cls ? cls : ""}"><b>${n}</b>${l}</span>`;
+  $("#chTrucks").innerHTML = chip(t.arriving, "arriving") + chip(t.waiting, "waiting") + chip(t.at_bay, "at bay") + chip(t.loading, "loading") + chip(t.planned, "planned")
+    + chip(t.delayed, "delayed", "alert") + chip(t.broken, "broken", "crit") + chip(t.blocked, "route blocked", "crit") + chip(t.departed_today, "out today");
+  const dr = d.drivers;
+  $("#chDrivers").innerHTML = `<span>Outbound (loading)</span><span><b>${dr.outbound.free}</b> free · ${dr.outbound.busy} busy · ${dr.outbound.off} off</span>
+    <span>Inbound (parking)</span><span><b>${dr.inbound.free}</b> free · ${dr.inbound.busy} busy · ${dr.inbound.off} off</span>`;
+  $("#chZones").innerHTML = d.zones.map((z) => { const p = z.capacity ? 100 * z.occupied / z.capacity : 0;
+    return `<div class="hrow" data-tip="${esc(z.zone)}: ${z.occupied} of ${z.capacity} usable slots occupied (${p.toFixed(0)} %)"><span>${esc(z.zone)}</span><div class="bar"><i style="width:${p.toFixed(1)}%"></i></div><span class="v"><b>${z.occupied}</b>/${z.capacity}</span></div>`; }).join("");
+  const tot = d.models.reduce((a, m) => a + m.n, 0) || 1;
+  $("#chModels").innerHTML = d.models.map((m) => `<div class="hrow" data-tip="${esc(m.model)}: ${m.n} cars (${(100 * m.n / tot).toFixed(1)} %)"><span>${esc(m.model)}</span><div class="bar"><i style="width:${(100 * m.n / tot).toFixed(1)}%"></i></div><span class="v"><b>${fmtN(m.n)}</b></span></div>`).join("");
+}
+// grouped bars: incoming (series 1) vs outgoing (series 2) per hour; hover shows both values
+function hourly(el, rows) {
+  const W = el.clientWidth || 400, H = 120, pl = 26, pb = 18, pt = 6, n = Math.max(rows.length, 12);
+  const max = Math.max(4, ...rows.map((r) => Math.max(r.incoming, r.outgoing)));
+  const step = Math.pow(10, Math.floor(Math.log10(max))), top = Math.ceil(max / step) * step;
+  const y = (v) => pt + (H - pt - pb) * (1 - v / top), bw = (W - pl) / n, w = Math.max(2, Math.min(9, bw * 0.34));
+  let g = "";
+  for (const v of [0, top / 2, top]) g += `<line class="${v ? "gl" : "base"}" x1="${pl}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${pl - 4}" y="${y(v) + 3}" text-anchor="end">${v}</text>`;
+  const bar = (x, v, c) => { const h = Math.max(0, y(0) - y(v)); if (!h) return ""; const r = Math.min(3, w / 2, h);
+    return `<path d="M${x},${y(0)} v${-(h - r)} q0,${-r} ${r},${-r} h${w - 2 * r} q${r},0 ${r},${r} v${h - r} z" fill="${c}"/>`; };
+  rows.forEach((r, i) => {
+    const x0 = pl + i * bw + bw / 2;
+    g += bar(x0 - w - 1, r.incoming, "var(--s1)") + bar(x0 + 1, r.outgoing, "var(--s2)");
+    if (i % 3 === 0 || i === rows.length - 1) g += `<text class="ax" x="${x0}" y="${H - 4}" text-anchor="middle">${r.h}h</text>`;
+    g += `<rect x="${pl + i * bw}" y="${pt}" width="${bw}" height="${H - pt - pb}" fill="transparent" data-tip="${r.h}:00–${r.h}:59 · incoming ${r.incoming} · outgoing ${r.outgoing}"/>`;
+  });
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Cars incoming and outgoing per hour today">${g}</svg>`;
+}
+// one tooltip for every [data-tip] element (bars, rows, deck slots, Gantt bars)
+document.addEventListener("mousemove", (e) => {
+  const t = e.target.closest?.("[data-tip]"), tip = $("#tip");
+  if (!t) { tip.hidden = true; return; }
+  tip.innerHTML = esc(t.dataset.tip).replace(/ · /g, "<br>"); tip.hidden = false;
+  const r = tip.getBoundingClientRect();
+  tip.style.left = Math.min(innerWidth - r.width - 8, e.clientX + 14) + "px"; tip.style.top = Math.max(8, e.clientY - r.height - 10) + "px";
+});
+
+// ============================================================================ search, sim controls, what-if
+async function search(ev) {
+  ev.preventDefault();
+  const q = $("#q").value.trim().toUpperCase(); if (!q) return;
+  if (S.idx.has(q)) { const i = S.idx.get(q); map.fitBounds(S.layers[i].getBounds(), { maxZoom: 20 }); onSlotClick(i, { latlng: S.layers[i].getBounds().getCenter(), originalEvent: {}, stopPropagation() {} }); return; }
+  if (/^T[A-Z0-9]+$/.test(q) && q.length < 12) { try { await GET(`/ops/trucks/${q}`); B.select(q, true); return; } catch { /* not a truck */ } }
+  if (q.length === 17) return showVehicle(q);
+  const d = await GET("/ops/vehicles?limit=50&vin=" + encodeURIComponent(q));
+  if (d.vehicles.length === 1) return showVehicle(d.vehicles[0].vin);
+  openAcc("vehicles"); $("#vSearch [name=vin]").value = q; searchVehicles();
+}
+function wireTop() {
+  $("#search").addEventListener("submit", search);
+  document.addEventListener("keydown", (e) => { if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); $("#q").focus(); } });
+  $$("#viewSeg button").forEach((b) => b.addEventListener("click", () => setView(b.dataset.view)));
+  $$("#look3d button").forEach((b) => b.addEventListener("click", () => { post3d({ type: "look", look: b.dataset.look }); $$("#look3d button").forEach((x) => x.classList.toggle("on", x === b)); }));
+  $$("#cam3d button").forEach((b) => b.addEventListener("click", () => { post3d({ type: "view", view: b.dataset.cam }); $$("#cam3d button").forEach((x) => x.classList.toggle("on", x === b)); }));
+  $("#home3d").addEventListener("click", () => post3d({ type: "home" }));
+  $("#btnPause").addEventListener("click", async () => {
+    const s = await GET("/sim/status");
+    if (!s.running) await POST("/sim/start", { speed: +$("#speed").value }); else await POST(s.paused ? "/sim/resume" : "/sim/pause");
+    pollStatus();
+  });
+  $("#speed").addEventListener("change", () => POST("/sim/speed", { speed: +$("#speed").value }).then(pollStatus));
+  $("#policy").addEventListener("change", async () => { if (!confirm("Restart the simulation with this allocation policy?")) return; await POST("/sim/start", { policy: $("#policy").value, speed: +$("#speed").value, restart: true }); location.reload(); });
+  $("#showCars").addEventListener("change", () => movers.forEach((mk, k) => { if (!k.startsWith("truck:")) $("#showCars").checked ? moverGroup.addLayer(mk) : moverGroup.removeLayer(mk); }));
+  $("#showPaths").addEventListener("change", () => ($("#showPaths").checked ? pathGroup.addTo(map) : map.removeLayer(pathGroup)));
+  $("#showClosures").addEventListener("change", () => ($("#showClosures").checked ? overlayGroup.addTo(map) : map.removeLayer(overlayGroup)));
+  $("#whatif").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target), g = (k) => (fd.get(k) === "" ? null : +fd.get(k));
+    const { job } = await POST("/whatif", { drivers_outbound: g("drivers_outbound"), drivers_inbound: g("drivers_inbound"), truck_capacity: g("truck_capacity"), days: g("days"), weights: { w1: g("w1"), w2: g("w2"), w3: g("w3"), w4: g("w4") } });
+    const t0 = Date.now(); put("#wiResult", "");
+    const poll = async () => {
+      const r = await GET(`/whatif/${job}`); $("#wiStatus").textContent = `${r.status} · ${Math.round((Date.now() - t0) / 1000)} s`;
+      if (r.status === "done") put("#wiResult", table([["KPI", "metric"], ["Now", (x) => x.baseline ?? "—"], ["What-if", (x) => x.optimised ?? "—"], ["Δ %", (x) => `<span class="${x.better === "optimised" ? "ok" : x.better === "baseline" ? "bad" : ""}">${x.delta_pct ?? ""}</span>`]], r.rows));
+      else if (r.status === "error") $("#wiStatus").textContent = r.error; else setTimeout(poll, 1500);
+    };
+    poll();
+  });
+  $("#defAdd").addEventListener("click", async () => { const d = await POST("/loading/defect", { vin: $("#defVin").value, defect: $("#defText").value }); toast(`${d.vin || $("#defVin").value} held${d.replacement ? `; ${d.replacement.vin} replaces it on its truck` : ""}`); listDefects(); renderTrucksSoon(); });
+}
+async function listDefects() {
+  const d = await GET("/loading/defects");
+  const rows = Array.isArray(d) ? d : d.defects || [];
+  put("#defOut", rows.length ? table([["VIN", "vin"], ["Defect", "defect"], ["", () => "<button>Clear</button>"]], rows, async (r) => { await POST("/loading/defect/clear", { vin: r.vin }); toast(`${r.vin} released`); listDefects(); }) : '<div class="sub">No cars held.</div>');
+}
+
+// ============================================================================ start
 (async function main() {
-  wire();
+  wire(); wireTop();
+  $("#role").value = localStorage.getItem("ops.role") || "planner";
+  origin = await (await fetch("/3d/data/scene_origin.json")).json().catch(() => null);
   await initMap();
   const st = await GET("/ops/status"); statusData = st;
-  const bays = (await GET("/yard/static")).features.filter((f) => f.properties.kind === "obl_bay").map((f) => f.properties.bay_id).sort();
-  $("#tBay").innerHTML = '<option value="">best</option>' + bays.map((b) => `<option>${b}</option>`).join("");
-  $("#affBay").innerHTML = bays.map((b) => `<option>${b}</option>`).join("");
-  loadCatalog();
+  const bays = yardStatic.features.filter((f) => f.properties.kind === "obl_bay").map((f) => f.properties.bay_id).sort();
+  $$("select.bays").forEach((s) => { s.innerHTML = (s.id === "affBay" ? "" : s.options[0].outerHTML) + bays.map((b) => `<option>${b}</option>`).join(""); });
+  loadCatalog().then(() => B.init(bays));
   pollStatus(); setInterval(pollStatus, 2000);
-  setInterval(() => { if ($("#tab-loading").classList.contains("on")) renderTrucks(); }, 4000);
+  pollDash(); setInterval(pollDash, 2000);
+  setInterval(() => { if (accOpen("trucks")) renderTrucks(); }, 4000);
   connectWS();
+  setView(new URLSearchParams(location.search).get("view") || localStorage.getItem("yt.view") || "map");
+  const h = location.hash.slice(1); if (h) openAcc(h);
+  if (accOpen("trucks")) { renderTrucks(); loadAffinity(); }
+  listDefects().catch(() => {});
 })();

@@ -28,12 +28,20 @@ python -m pip install -r requirements.txt     # Python 3.11
 python run.py --build      # builds what is missing, then starts everything
 ```
 
-- Live twin (2D map, KPIs, trucks, alerts, VIN search, what-if): http://127.0.0.1:8020
-- 3D view: http://127.0.0.1:8020/3d
-- Operations console and GIS editor: http://127.0.0.1:8020/ops
-- Annotation editor: http://127.0.0.1:8010
+**One server, one page: http://127.0.0.1:8020**
 
-`make run` does the same; Windows needs no make. `python -m pytest` runs the 139 tests.
+- Top: twin clock, pause and speed, demo/live badge, view switch (**Map**, **Split**, **3D**), undo and redo, user and role.
+- Live KPI strip: cars in the yard, incoming and outgoing today, trucks in the yard, trucks loading, free drivers,
+  free slots and occupancy, truck turnaround, closures and alerts. It refreshes every 2 s.
+- Stage: the 2D map (slots coloured live, moving cars, trucks, paths, closures) and the reconstructed 3D world of
+  the whole plant (assembly halls, test track, yard, roads, trees, shadows), side by side in Split. The plan board
+  for the selected truck opens at the bottom: carrier decks, driver timeline and load sequence.
+- Sidebar, collapsible sections: Live overview · Trucks & loading (add trucks one by one, any capacity, then cars
+  one by one) · Vehicles · Closures & capacity · Routes & lane rules · Layout editor (GIS) · Drivers · Conflicts,
+  moves & audit · Simulation & mode.
+
+The old addresses `/ops`, `/loading` and `/3d` open the same page. The raw annotation editor is optional:
+`python run.py --annotator` (port 8010). `make run` does the same; Windows needs no make. `python -m pytest` runs the 145 tests.
 
 ## Results (synthetic demand, 30 days; details in reports/)
 

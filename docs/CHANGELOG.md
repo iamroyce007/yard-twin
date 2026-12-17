@@ -1,6 +1,43 @@
 # Changelog
 
 
+## 2026-12-17: one page, truck builder, whole-plant 3D world
+
+- **One server, one page** at `/` (ui/). It replaces the five separate pages: the 2D map, `/3d`, `/loading`, `/ops` and the
+  annotator on 8010, which is now optional with `run.py --annotator`. The page has a live KPI strip, Map/Split/3D views, and
+  a sidebar of collapsible sections that holds every manual control. The old addresses redirect to it.
+- **Truck builder**: add trucks one at a time, with any capacity from 1 to 40, a bay (fixed, or the best bay for its cars), ETA,
+  carrier and dealer. Then add cars one at a time: suggested by affinity, the best car of a model, a typed VIN, or a slot clicked
+  on the map. Cars can be removed again. Each change re-plans the decks, the bay, the drivers and the predicted TAT.
+  API: `POST /ops/trucks`, `GET|PATCH /ops/trucks/{id}`, `GET /ops/trucks/{id}/suggest`, `POST /ops/trucks/{id}/cars/add`,
+  `DELETE /ops/trucks/{id}/cars/{vin}`.
+- **Plan board** for the selected truck:
+  - a carrier side view with each car in its paint;
+  - a per-driver pick timeline;
+  - the load sequence;
+  - the cars' slots numbered on the map, with lines to the bay;
+  - a 3D fly-to of the bay.
+- **No 7-car limit.** The deck plan takes any capacity (upper deck first). The manual loading limits now default to 0, meaning no limit.
+- **Live dashboard** endpoint `GET /ops/dashboard`. It returns:
+  - cars in the yard, incoming and outgoing today, and the hourly flow;
+  - trucks by state and TAT;
+  - drivers free and busy per pool;
+  - slots and occupancy, closures and alerts;
+  - stock by model and the largest lots.
+- **Whole-plant 3D world** (`python -m recon.world`, data/3d/world/). The extent now runs from the highway in the north to the
+  yard in the south, and includes the test track:
+  - land cover classified from the imagery and drawn as clean flat colours;
+  - asphalt roads with edge lines, centre dashes and arrows;
+  - OSM, yard and imagery-detected buildings, extruded with sampled roof colours;
+  - about 30,000 instanced trees;
+  - sun shadows that follow the camera, and ACES tone mapping.
+  
+  "Clean" is the default look; "Photo" keeps the imagery drape.
+- Routes through waypoints: `GET /ops/route?...&via=a,b`, and the route planner has a Via field.
+- An uploaded .glb is drawn for the selected car in 3D (for its VIN, its variant or its model).
+- 6 new tests (145 in all).
+
+
 ## 2026-12-17: operations layer and GIS editor (MVP to-do list)
 
 - New `/ops` console, `ops/` package and `/ops/*` API. Design in docs/OPS.md; item-by-item status in docs/MVP_CHECKLIST.md.

@@ -6,6 +6,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { buildWorld, daylight } from "./world.js";
 
 const D = "/3d/data/";
 const $ = (s) => document.querySelector(s);
@@ -16,6 +17,10 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 const j = async (u) => { const r = await fetch(u, { cache: "no-store" }); if (!r.ok) throw new Error((await r.text()).slice(0, 300)); return r.json(); };
 const CAP = 7000;                       // instances per model
 const GENERIC = "Generic";              // unidentified cars (imagery detections, unknown model)
+const QS = new URLSearchParams(location.search);
+const EMBED = QS.has("embed");          // inside the one-page app: no chrome, driven by postMessage
+let look = QS.get("look") === "photo" ? "photo" : "clean";   // clean = reconstructed world (default), photo = imagery drape
+if (EMBED) document.body.classList.add("embed");
 
 // ------------------------------------------------------------------ renderer, scene
 const canvas = $("#c");
@@ -57,11 +62,14 @@ canvas.addEventListener("wheel", (e) => {
   if (view === "top") controls.target.y = 0;
 }, { passive: false });
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;   // reflections for paint
-scene.add(new THREE.HemisphereLight(0xffffff, 0x445060, 1.2));
+const hemiPhoto = new THREE.HemisphereLight(0xffffff, 0x445060, 1.2); scene.add(hemiPhoto);
 const sun = new THREE.DirectionalLight(0xffffff, 1.7); sun.position.set(-300, 600, 200); scene.add(sun);
+const day = daylight(scene, renderer);
+const SKY_DAY = 0xb8cfe2;
 
 const G = { ground: new THREE.Group(), slots: new THREE.Group(), lanes: new THREE.Group(), bld: new THREE.Group(), alt: new THREE.Group(),
-  graph: new THREE.Group(), oneway: new THREE.Group(), cars: new THREE.Group(), route: new THREE.Group(), ops: new THREE.Group() };
+  graph: new THREE.Group(), oneway: new THREE.Group(), cars: new THREE.Group(), route: new THREE.Group(), ops: new THREE.Group(),
+  world: new THREE.Group(), trees: new THREE.Group(), photo: new THREE.Group() };
 Object.values(G).forEach((g) => scene.add(g));
 G.alt.visible = G.graph.visible = G.oneway.visible = false;
 let manifest, assets, markings, extent, cars, catalog, structures, groundImg;
@@ -444,6 +452,29 @@ function buildHero(r) {
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05;
   hero.group.add(chassis, ring); hero.parts = { chassis, wheels };
   fleet.hidden = r.key; fleet.write(r);
+  if (r.key.length === 17) uploadedModel(r.key, k.dims).then((g) => {
+    if (!g || hero.key !== r.key) return;
+    chassis.clear(); chassis.add(g); for (const w of wheels) w.pivot.visible = false;      // the upload has its own wheels
+  });
+}
+// a .glb uploaded for this VIN, its variant or its model (/ops/assets): drawn for the selected car, scaled to the
+// catalogue length, longest horizontal axis along the car, wheels on the ground
+const uploadCache = new Map();
+async function uploadedModel(vin, dims) {
+  let info; try { info = await j(`/ops/vehicles/${vin}`); } catch { return null; }
+  const url = info?.asset?.url; if (!url) return null;
+  if (!uploadCache.has(url)) uploadCache.set(url, new GLTFLoader().loadAsync(url).then((gl) => gl.scene).catch(() => null));
+  const src = await uploadCache.get(url); if (!src) return null;
+  const g = src.clone(true), box = new THREE.Box3().setFromObject(g), sz = box.getSize(new THREE.Vector3());
+  const pivot = new THREE.Group(); pivot.add(g);
+  if (sz.x > sz.z) g.rotation.y = Math.PI / 2;
+  const b2 = new THREE.Box3().setFromObject(pivot), s2 = b2.getSize(new THREE.Vector3()), c = b2.getCenter(new THREE.Vector3());
+  const k = dims.length / Math.max(s2.z, 1e-3);
+  g.position.sub(c); g.position.y += s2.y / 2;
+  pivot.scale.setScalar(k);
+  pivot.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  toast(`Uploaded 3D model ${info.asset.asset_id} (${info.asset.scope}) shown for ${vin}`);
+  return pivot;
 }
 function updateHero() {
   const r = hero.key && fleet.rec.get(hero.key); if (!r || !hero.parts) return;
@@ -460,11 +491,13 @@ async function loadScene() {
   const tex = await new THREE.TextureLoader().loadAsync(D + manifest.files.ground.path);
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = renderer.capabilities.getMaxAnisotropy(); groundImg = tex.image;
   const plane = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, y1 - y0), new THREE.MeshLambertMaterial({ map: tex, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
-  plane.rotation.x = -Math.PI / 2; plane.position.copy(V((x0 + x1) / 2, (y0 + y1) / 2, 0)); G.ground.add(plane);
+  plane.rotation.x = -Math.PI / 2; plane.position.copy(V((x0 + x1) / 2, (y0 + y1) / 2, 0)); plane.receiveShadow = true; G.photo.add(plane);
   const outer = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), new THREE.MeshLambertMaterial({ color: 0x2a3138 }));
   outer.rotation.x = -Math.PI / 2; outer.position.y = -4; scene.add(outer); G.outer = outer;
   const conf = { confirmed: 0x3fcf8e, probable: 0xf2cc60, unverified: 0xa371f7, manual: 0x3ea6ff };
-  G.slots.add(lineRings(markings.slots.map((s) => s[4]), markings.slots.map((s) => s[3] ? conf[s[2]] || 0xffffff : 0x555555), 0.06));
+  G.slotsConf = lineRings(markings.slots.map((s) => s[4]), markings.slots.map((s) => s[3] ? conf[s[2]] || 0xffffff : 0x555555), 0.06);
+  G.slotsPaint = paintRings(markings.slots.filter((s) => s[3]).map((s) => s[4]), 0.12, 0.09);   // clean look: white painted bay lines
+  G.slots.add(G.slotsConf, G.slotsPaint);
   G.alt.add(lineRings(markings.alt_layout.slots.map((s) => s[1]), markings.alt_layout.slots.map(() => 0x3ea6ff), 0.07));
   const lp = [];
   for (const l of markings.lanes) for (let i = 1; i < l.length; i++) lp.push(V(l[i - 1][0], l[i - 1][1], 0.08), V(l[i][0], l[i][1], 0.08));
@@ -481,11 +514,18 @@ async function loadScene() {
     m.rotation.x = -Math.PI / 2; m.position.y = 0.05; G.lanes.add(m);
   }
   structures = await j(D + "structures.json");
+  G.bldPhoto = new THREE.Group(); G.bld.add(G.bldPhoto);
   const bm = new THREE.MeshStandardMaterial({ color: 0xc9cfd6, roughness: 0.9 });
   for (const s of structures) {
     const m = new THREE.Mesh(new THREE.ExtrudeGeometry(shapeFrom(s.outer, s.holes), { depth: s.h, bevelEnabled: false }), bm);
-    m.rotation.x = -Math.PI / 2; G.bld.add(m);
+    m.rotation.x = -Math.PI / 2; m.castShadow = m.receiveShadow = true; G.bldPhoto.add(m);
   }
+  try {
+    const w = await j(D + "world/world.json");
+    W = buildWorld(w, { base: D, anisotropy: renderer.capabilities.getMaxAnisotropy() });
+    G.world.add(W.ground, W.roads, W.marks); G.bld.add(W.bld); G.trees.add(W.trees); worldInfo = w;
+  } catch (e) { console.warn("world.json missing (python -m recon.world); photo look only", e); look = "photo"; }
+  setLook(look);
   const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
   camera.position.copy(V(cx - 250, cy - 420, 380)); controls.target.copy(V(cx, cy, 0)); controls.update();
   buildKit();
@@ -499,6 +539,34 @@ function shapeFrom(outer, holes) {
   const s = new THREE.Shape(outer.map((p) => new THREE.Vector2(p[0], p[1])));
   for (const h of holes || []) s.holes.push(new THREE.Path(h.map((p) => new THREE.Vector2(p[0], p[1]))));
   return s;
+}
+function paintRings(rings, width, y) {
+  // closed rings as thin white quads (painted bay lines that stay visible up close)
+  const pos = [], idx = [], hw = width / 2;
+  for (const r of rings) { const l = [...r, r[0]]; for (let i = 1; i < l.length; i++) {
+    const [ax, ay] = l[i - 1], [bx, by] = l[i], L = Math.hypot(bx - ax, by - ay); if (L < 1e-3) continue;
+    const nx = (-(by - ay) / L) * hw, ny = ((bx - ax) / L) * hw, k = pos.length / 3;
+    pos.push(ax + nx, y, -(ay + ny), ax - nx, y, -(ay - ny), bx - nx, y, -(by - ny), bx + nx, y, -(by + ny)); idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
+  } }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  return new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xeeeeea, roughness: 0.6, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
+}
+let W = null, worldInfo = null;
+function setLook(l) {
+  look = l === "photo" || !W ? "photo" : "clean";
+  const clean = look === "clean", fsd = view === "fsd", ground = layerOn("ground") !== false;
+  G.world.visible = clean && ground && !fsd; G.photo.visible = !clean && ground && !fsd;
+  if (W) W.bld.visible = clean; if (G.bldPhoto) G.bldPhoto.visible = !clean;
+  G.trees.visible = clean && !fsd && layerOn("trees") !== false;
+  if (G.slotsConf) { G.slotsConf.visible = !clean; G.slotsPaint.visible = clean; }
+  if (G.laneLines) G.laneLines.visible = !clean || fsd;
+  if (G.outer) G.outer.visible = !clean || fsd;
+  day.set(clean && !fsd); hemiPhoto.visible = sun.visible = !clean || fsd;
+  renderer.toneMapping = clean && !fsd ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
+  const bg = fsd ? 0x05070a : clean ? SKY_DAY : 0x0b0f14;
+  scene.background.set(bg); scene.fog.color.set(bg);
+  scene.fog.near = fsd ? 60 : clean ? 900 : 1200; scene.fog.far = fsd ? 260 : clean ? 4200 : 3200;
+  $$("#lookSeg button").forEach((b) => b.classList.toggle("on", b.dataset.look === look));
 }
 function shapeGeom(outer) { return new THREE.ShapeGeometry(shapeFrom(outer, [])); }
 function lineRings(rings, colours, z) {
@@ -649,6 +717,7 @@ function select(key, opt = {}) {
   buildHero(r || null);
   if (r && opt.fly) flyTo(r);
   if (r && !opt.quiet && bc && key.length === 17) bc.postMessage({ type: "select", vin: key });
+  if (!opt.quiet) post({ type: "select", vin: r ? key : null, model: r?.model, x: r?.x, y: r?.y });
   renderSel();
   if (!r && (view === "chase" || view === "fsd")) setView("orbit");
 }
@@ -874,8 +943,11 @@ $$("[data-layer]").forEach((cb) => cb.onchange = async () => {
   if (n === "graph" && cb.checked && !graphData) { toast("Loading routing graph…"); graphData = await j("/routing/graph"); G.graph.add(segLines(graphData)); toast(`Graph: ${graphData.report.nodes} nodes, ${graphData.report.edges} edges, ${graphData.report.bridges_inferred} inferred links (pink)`); }
   if (n === "oneway" && cb.checked && !oneWayData) { toast("Loading one-way proposal…"); oneWayData = await j("/routing/one_way_proposal?enu=1"); G.oneway.add(oneWayLines(oneWayData)); const p = oneWayData.properties;
     toast(`Proposal (not applied): ${p.one_way_lane_km} km one-way, ${p.two_way_lane_km} km stays two-way; mean detour +${p.mean_detour_pct}%`, 6000); }
+  if (n === "ground" || n === "trees") { setLook(look); return; }
   if (G[n]) G[n].visible = cb.checked;
+  if (n === "slots" && G.slotsConf) setLook(look);
 });
+$$("#lookSeg button").forEach((b) => (b.onclick = () => { setLook(b.dataset.look); post({ type: "look", look }); }));
 function segLines(d) {
   const pos = [], col = [], C = { lane: [0.49, 0.9, 0.53], snap: [0.55, 0.59, 0.64], bridge: [1, 0.31, 0.85] };
   for (const s of d.segments) { const c = C[s[4]] || [1, 1, 1]; pos.push(s[0], 0.2, -s[1], s[2], 0.2, -s[3]); col.push(...c, ...c); }
@@ -1040,9 +1112,8 @@ function setView(v) {
 $$("#views button").forEach((b) => (b.onclick = () => setView(b.dataset.view)));
 function setFsd(on) {
   fleet.setFsd(on);
-  scene.background.set(on ? 0x05070a : 0x0b0f14); scene.fog.color.set(on ? 0x05070a : 0x0b0f14); scene.fog.near = on ? 60 : 1200; scene.fog.far = on ? 260 : 3200;
-  G.ground.visible = !on && layerOn("ground"); G.bld.visible = layerOn("bld");
   G.outer.material.color.set(on ? 0x0d1116 : 0x2a3138);
+  setLook(look); G.bld.visible = layerOn("bld");
   G.laneLines.material.color.set(on ? 0x5ab8ff : 0x7fd3ff); G.laneLines.material.opacity = on ? 1 : 0.7;
   G.slots.visible = on ? true : layerOn("slots");
 }
@@ -1179,7 +1250,7 @@ $("#rpPlay").onclick = () => { R.playing = !R.playing; $("#rpPlay").textContent 
 $("#rpSlider").oninput = () => seek(R.t0 + ($("#rpSlider").value / 1000) * (R.t1 - R.t0));
 
 // ------------------------------------------------------------------ render loop
-let last = performance.now(), fps = 60, fpsAcc = 0, fpsN = 0, sideT = 0;
+let shadowT = 0, last = performance.now(), fps = 60, fpsAcc = 0, fpsN = 0, sideT = 0;
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   fpsAcc += dt; fpsN++; if (fpsAcc > 0.5) { fps = fpsN / fpsAcc; fpsAcc = fpsN = 0;
@@ -1190,6 +1261,7 @@ function frame(now) {
   const dist = camera.position.distanceTo(controls.target);
   fleet.flush(view === "chase" || view === "fsd" || dist < 160);
   updateHero(); updateCamera(dt);
+  if (look === "clean") { day.follow(controls.target, dist); if (now - shadowT > 700) { shadowT = now; const cs = dist < 450; G.cars.traverse((o) => { if (o.isMesh) o.castShadow = cs; }); } }
   const w = canvas.clientWidth, h = canvas.clientHeight;
   if (view === "2d") map2d.draw();
   else {
@@ -1213,8 +1285,26 @@ refreshOps();
 renderCatalog();
 map2d.init();
 await startLive();
-setView(new URLSearchParams(location.search).get("view") || "orbit");
+setView(QS.get("view") || "orbit");
 requestAnimationFrame(frame);
+// ------------------------------------------------------------------ embed API (one-page app at /): window.postMessage both ways
+function post(m) { if (EMBED && parent !== window) parent.postMessage({ src: "yard3d", ...m }, location.origin); }
+addEventListener("message", (e) => {
+  if (e.origin !== location.origin || !e.data || e.data.src === "yard3d") return;
+  const m = e.data;
+  if (m.type === "select") { if (m.vin && fleet.rec.get(m.vin)) select(m.vin, { fly: m.fly !== false, quiet: true }); else if (!m.vin) select(null, { quiet: true }); }
+  if (m.type === "fly" && Number.isFinite(m.x)) { const d = m.dist || 160; if (view !== "orbit" && view !== "top") setView("orbit");
+    controls.target.copy(V(m.x, m.y, 0)); camera.position.copy(V(m.x - d * 0.35, m.y - d * 0.75, d * 0.7)); }
+  if (m.type === "view" && m.view) setView(m.view);
+  if (m.type === "look") setLook(m.look);
+  if (m.type === "layer") { const cb = $(`[data-layer="${m.name}"]`); if (cb) { cb.checked = !!m.on; cb.onchange(); } }
+  if (m.type === "ops") refreshOps();
+  if (m.type === "route" && m.data) showRoute(m.data);
+  if (m.type === "home") { const [x0, y0, x1, y1] = extent; const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; setView("orbit");
+    camera.position.copy(V(cx - 250, cy - 420, 380)); controls.target.copy(V(cx, cy, 0)); }
+});
+post({ type: "ready", look, world: !!W });
+if (QS.has("debug")) window.__yt = { THREE, scene, renderer, camera, controls, day, G, W };
 if (new URLSearchParams(location.search).get("stress")) { $("#stress").checked = true; $("#stress").onchange({ target: $("#stress") }); }
 // Phase 7 benchmark: time n full frames synchronously (motion + upload + draw + GPU finish), independent of rAF throttling
 function bench(n = 30) {

@@ -152,8 +152,8 @@ sim:                       # synthetic data + simulation (Phase 3-5); ASSUMPTION
   p_wrong_slot: 0.004     # chance a driver parks in a neighbouring slot (exercises wrong-slot alerts)
 
 manual_loading:            # trucks whose VINs the user types in (web/loading.html, POST /loading/plan)
-  trucks: 7
-  cars_per_truck: 7
+  trucks: 0                 # 0 = no limit: add as many trucks as needed
+  cars_per_truck: 0         # 0 = no limit beyond each truck's own capacity (default 7, any size allowed)
   auto_substitute: true     # an unusable entered VIN is replaced by the best free car of the same spec
   fifo_window_h: 24         # cars built within this many hours of the oldest count as equally old -> nearest wins
 

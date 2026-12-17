@@ -82,18 +82,21 @@ def describe(st: YardState, vin: str, now: float, vehicles: dict | None = None) 
 
 
 def plan(st: YardState, trucks: list[dict], c: dict, now: float, vehicles: dict | None = None,
-         max_trucks: int = 7, max_cars: int = 7, auto_substitute: bool = True,
+         max_trucks: int = 0, max_cars: int = 0, auto_substitute: bool = True,
          fifo_window_h: float = LD.FIFO_WINDOW_H) -> dict:
     y = st.yard
-    if len(trucks) > max_trucks:
+    if max_trucks and len(trucks) > max_trucks:     # 0 = no limit
         raise ValueError(f"at most {max_trucks} trucks")
     seen: dict[str, str] = {}
     out_trucks = []
     for k, t in enumerate(trucks):
         tid = (t.get("truck_id") or f"T{k + 1}").strip()
         vins = [s.strip().upper() for s in t.get("vins", []) if s and s.strip()]
-        if len(vins) > max_cars:
+        cap = int(t.get("capacity") or 0) or max_cars or max(7, len(vins))   # any carrier size
+        if max_cars and len(vins) > max_cars:
             raise ValueError(f"truck {tid}: at most {max_cars} cars")
+        if len(vins) > cap:
+            raise ValueError(f"truck {tid}: {len(vins)} cars for a {cap}-car carrier")
         cars = []
         for vin in vins:
             d = describe(st, vin, now, vehicles)
@@ -101,7 +104,7 @@ def plan(st: YardState, trucks: list[dict], c: dict, now: float, vehicles: dict 
                 d.update(ok=False, problem=f"also entered for truck {seen[vin]}")
             seen.setdefault(vin, tid)
             cars.append(d)
-        out_trucks.append(dict(truck_id=tid, cars=cars))
+        out_trucks.append(dict(truck_id=tid, cars=cars, capacity=cap))
 
     # substitutions: an entered VIN that is defective / not parked / promised elsewhere / entered twice is
     # replaced by the best free car of the same spec for this truck's bay (oldest production, then nearest)
@@ -132,7 +135,7 @@ def plan(st: YardState, trucks: list[dict], c: dict, now: float, vehicles: dict 
     bay_free = {b: [0.0] * pos for b in bays}
     spec = spec_of(st)
     for t in out_trucks:
-        good = CAR.deck_plan([d for d in t["cars"] if d["ok"]])    # loading order: upper deck, then lower
+        good = CAR.deck_plan([d for d in t["cars"] if d["ok"]], t["capacity"])    # loading order: upper deck, then lower
         t["loadable"] = len(good)
         if not good:
             t.update(bay=None, note="no loadable VINs")
