@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Yard twin — operations &amp; GIS editor</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/ops/vendor/leaflet.css">
+<link rel="stylesheet" href="/ops/vendor/leaflet-geoman.css">
+<link rel="stylesheet" href="/ops/static/style.css">
+</head>
+<body>
+<header>
+  <div class="brand">Yard twin · operations</div>
+  <div id="clock" class="pill">—</div>
+  <div id="modeBadge" class="pill">—</div>
+  <button id="modeBtn" title="Switch between demo simulation and live operations (admin)">Mode…</button>
+  <div class="grow"></div>
+  <div id="statusLine" class="muted"></div>
+  <button id="undoBtn" title="Undo last overlay change (closures, lane rules, capacities)">↶ Undo</button>
+  <button id="redoBtn" title="Redo">↷ Redo</button>
+  <label class="who">User <input id="user" size="8" value="operator1"></label>
+  <label class="who">Role <select id="role"><option>viewer</option><option>operator</option><option selected>planner</option><option>admin</option></select></label>
+  <a href="/" target="_blank">2D live ↗</a>
+  <a href="/3d" target="_blank">3D ↗</a>
+</header>
+<main>
+  <div id="map"></div>
+  <aside>
+    <nav id="tabs">
+      <button data-tab="closures" class="on">Closures</button>
+      <button data-tab="lanes">Routes</button>
+      <button data-tab="layout">Layout editor</button>
+      <button data-tab="vehicles">Vehicles</button>
+      <button data-tab="loading">Loading</button>
+      <button data-tab="drivers">Drivers</button>
+      <button data-tab="audit">Audit</button>
+    </nav>
+
+    <!-- ===================================================== closures -->
+    <section id="tab-closures" class="tab on">
+      <h2>New closure</h2>
+      <div class="row">
+        <button id="drawZone" class="primary" title="Draw a polygon: construction or restricted zone">▱ Draw zone</button>
+        <button id="pickSlots" title="Click slots on the map (shift-drag to box-select)">☐ Select slots</button>
+        <button id="pickLane" title="Click a lane on the map">╱ Select lane</button>
+      </div>
+      <div id="closureForm" hidden>
+        <div class="sub" id="closureTarget"></div>
+        <div class="grid2">
+          <label>Kind <select id="cKind"><option>construction</option><option>maintenance</option><option>restricted</option><option>event</option><option>other</option></select></label>
+          <label>Mode <select id="cMode"><option value="temporary">temporary</option><option value="permanent">permanent</option></select></label>
+          <label>Start (empty = now) <input id="cStart" type="datetime-local"></label>
+          <label>End <input id="cEnd" type="datetime-local"></label>
+        </div>
+        <label>Reason <input id="cReason" placeholder="e.g. resurfacing row R03"></label>
+        <details><summary>Temporary diversion (lane rules while closed)</summary>
+          <div class="sub">One per line: <code>LANE_ID direction access speed</code>, e.g. <code>L052 two_way all 10</code></div>
+          <textarea id="cDiversion" rows="3"></textarea>
+        </details>
+        <div class="row">
+          <button id="cPreview">Preview impact</button>
+          <button id="cApply" class="primary">Apply closure</button>
+          <button id="cCancel">Cancel</button>
+        </div>
+        <div id="previewOut"></div>
+      </div>
+      <h2>Closures <span class="muted" id="closureCount"></span></h2>
+      <div id="closureList"></div>
+      <h2>Parking lot capacity</h2>
+      <div class="sub">Type a zone id, or click a slot and choose its zone. A zone at capacity takes no new cars.</div>
+      <div class="row"><input id="zoneId" placeholder="Z01"><input id="zoneCap" type="number" min="0" placeholder="capacity"><button id="zoneCapBtn">Set</button><button id="zoneCapClr">Clear</button></div>
+      <h2>Slot category</h2>
+      <div class="sub">Selected slots only take cars of this category (e.g. <i>export</i>, <i>premium</i>, <i>hold</i>); empty = general.</div>
+      <div class="row"><input id="slotCat" placeholder="category"><button id="slotCatBtn">Apply to selected slots</button></div>
+    </section>
+
+    <!-- ===================================================== lanes / routing -->
+    <section id="tab-lanes" class="tab">
+      <h2>Selected lane</h2>
+      <div id="laneInfo" class="sub">Click a lane on the map.</div>
+      <div id="laneForm" hidden>
+        <div class="grid2">
+          <label>Direction <select id="lDir"><option value="as_built">as built</option><option value="two_way">two-way</option><option value="forward">one-way (drawn direction)</option><option value="reverse">one-way (reversed)</option></select></label>
+          <label>Speed limit km/h <input id="lSpeed" type="number" min="1" max="80" placeholder="default"></label>
+          <label>Access <select id="lAccess"><option value="all">all vehicles</option><option value="car_only">car only</option><option value="truck_only">truck only</option><option value="no_entry">no entry</option><option value="emergency_only">emergency only</option><option value="restricted">restricted (emergency)</option></select></label>
+        </div>
+        <div class="row"><button id="lApply" class="primary">Apply rule</button><button id="lFlip">⇄ Next direction</button><button id="lClear">Clear rule</button><button id="lClose">Close lane…</button></div>
+        <div id="laneOut"></div>
+      </div>
+      <h2>Route tester</h2>
+      <div class="grid2">
+        <label>From <input id="rFrom" value="entry" placeholder="entry | exit | bay:B1 | slot:ID | vin:VIN"></label>
+        <label>To <input id="rTo" value="bay:B1"></label>
+        <label>Vehicle <select id="rCls"><option>car</option><option>truck</option><option>emergency</option></select></label>
+        <label class="chk"><input type="checkbox" id="rIgnore"> ignore runtime rules</label>
+      </div>
+      <div class="row"><button id="rGo" class="primary">Route</button><button id="rClear">Clear</button></div>
+      <div id="routeOut" class="sub"></div>
+      <h2>Network check</h2>
+      <button id="netCheck">Validate connectivity</button>
+      <div id="netOut"></div>
+      <h2>Lane rules in force</h2>
+      <div id="ruleList"></div>
+    </section>
+
+    <!-- ===================================================== layout editor -->
+    <section id="tab-layout" class="tab">
+      <div class="sub">Edits a draft of <code>data/yard_annotations.geojson</code>: nothing changes in the twin until you
+        <b>Save</b> (planner) and <b>Publish</b> (admin). Snapping to existing geometry is on.</div>
+      <div class="row">
+        <button id="edLoad" class="primary">Load layout</button>
+        <button id="edUndo" title="Undo (Ctrl+Z)">↶</button><button id="edRedo" title="Redo (Ctrl+Y)">↷</button>
+        <span class="muted" id="edDirty"></span>
+      </div>
+      <div id="edTools" hidden>
+        <h2>Draw</h2>
+        <div class="row wrap">
+          <button data-draw="slot">▭ Slot</button>
+          <button data-draw="lot">▱ Parking lot (auto slots)</button>
+          <button data-draw="lane">╱ Route (waypoints)</button>
+          <button data-draw="obstruction">▰ Obstruction</button>
+          <button data-draw="boundary">⬠ Boundary</button>
+          <button data-draw="crop">✂ Crop plant to polygon</button>
+          <button data-draw="entry_gate">● Car entry</button>
+          <button data-draw="exit_gate">● Truck gate</button>
+          <button data-draw="obl_bay">● Loading bay</button>
+          <button data-draw="truck_loading_area">▱ Loading zone</button>
+        </div>
+        <div class="grid2" id="newDefaults">
+          <label>Slot type <select id="dType"><option>SUV</option><option selected>SEDAN</option><option>HATCHBACK</option></select></label>
+          <label>Zone id (lots / slots) <input id="dZone" placeholder="auto"></label>
+          <label>Lot capacity <input id="dCap" type="number" placeholder="= slots"></label>
+          <label>Route direction <select id="dDir"><option value="two_way">two-way</option><option value="one_way">one-way (drawn direction)</option></select></label>
+          <label>Route speed km/h <input id="dSpeed" type="number" value="15"></label>
+        </div>
+        <h2>Selected feature</h2>
+        <div id="edSel" class="sub">Click a feature in edit mode (slots: click inside).</div>
+        <h2>Check &amp; save</h2>
+        <div class="row wrap">
+          <button id="edValidate">Validate</button>
+          <button id="edDiff">Diff vs live</button>
+          <button id="edSave" class="primary">Save draft</button>
+          <button id="edPublish" class="danger">Publish to twin</button>
+        </div>
+        <div id="edOut"></div>
+        <h2>Import / export / history</h2>
+        <div class="row wrap">
+          <a id="edExport" href="/ops/layout/export" class="btn">Export bundle</a>
+          <label class="btn">Import… <input type="file" id="edImport" accept=".json,.geojson" hidden></label>
+          <button id="edHist">Versions</button>
+        </div>
+        <div id="edHistOut"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================== vehicles -->
+    <section id="tab-vehicles" class="tab">
+      <h2>Search</h2>
+      <form id="vSearch" class="grid3">
+        <input name="vin" placeholder="VIN contains">
+        <select name="model"><option value="">any model</option></select>
+        <input name="variant" placeholder="variant">
+        <input name="colour" placeholder="colour">
+        <select name="status"><option value="">in yard</option><option>PARKED</option><option>ASSIGNED</option><option>PICKED</option><option value="LOADED,SHIPPED">gone</option></select>
+        <input name="zone" placeholder="zone">
+        <input name="min_age" type="number" step="0.5" placeholder="min days">
+        <input name="max_age" type="number" step="0.5" placeholder="max days">
+        <select name="sort"><option value="age">oldest first</option><option value="distance">nearest bay</option><option value="vin">VIN</option></select>
+        <button class="primary">Search</button>
+      </form>
+      <div id="vFacets" class="sub"></div>
+      <div id="vResults"></div>
+      <div id="vDetail"></div>
+      <h2>Add vehicle</h2>
+      <form id="vAdd" class="grid2">
+        <label>VIN <span class="row"><input name="vin" value="auto"><button type="button" id="vAlloc" title="Allocate a new VIN">New</button></span></label>
+        <label>Brand <input name="brand" value="Renault"></label>
+        <label>Model <select name="model"></select></label>
+        <label>Variant <select name="variant"></select></label>
+        <label>Colour <select name="colour"></select></label>
+        <label>Category <input name="category" placeholder="general"></label>
+        <label>Slot (empty = automatic) <span class="row"><input name="slot_id" placeholder="click map"><button type="button" id="vPickSlot">◎</button></span></label>
+        <label class="chk"><input type="checkbox" name="drive"> driver drives it in (animated)</label>
+        <button class="primary">Add &amp; park</button>
+      </form>
+      <div id="vAddOut" class="sub"></div>
+      <h2>Ledger</h2>
+      <div class="row"><button id="ledgerBtn">Recent transactions</button><button id="reconBtn">Reconcile</button></div>
+      <div id="ledgerOut"></div>
+    </section>
+
+    <!-- ===================================================== loading -->
+    <section id="tab-loading" class="tab">
+      <h2>Plan a truck</h2>
+      <div class="grid2">
+        <label>Cars to load <span class="row" id="nCarsRow"><button type="button" data-n="5">5</button><button type="button" data-n="6">6</button><button type="button" data-n="7" class="on">7</button><input id="nCars" type="number" min="1" max="10" value="7" style="width:4em"></span></label>
+        <label>Capacity <input id="tCap" type="number" min="1" max="10" value="7"></label>
+        <label>Bay <select id="tBay"><option value="">best</option></select></label>
+        <label>ETA (empty = now) <input id="tEta" type="datetime-local"></label>
+        <label>Truck id <input id="tId" placeholder="auto"></label>
+        <label>Carrier <input id="tCarrier" placeholder="carrier"></label>
+      </div>
+      <label>Order lines (optional, one per line: <code>model [variant] [colour] qty</code>)</label>
+      <textarea id="tLines" rows="2" placeholder="Duster 3"></textarea>
+      <div class="row"><button id="tPlan" class="primary">Plan by affinity</button><label class="chk"><input type="checkbox" id="tDispatch"> dispatch at once</label></div>
+      <div id="tPlanOut"></div>
+      <h2>Trucks</h2>
+      <div id="truckList"></div>
+      <h2>Affinity</h2>
+      <div id="affWeights" class="grid3"></div>
+      <div class="grid2">
+        <label>New model = launched within (months) <input id="affNew" type="number" min="0" max="240"></label>
+        <label>Rank for bay <select id="affBay"></select></label>
+      </div>
+      <div class="row"><button id="affSave">Save weights</button><button id="affRank" class="primary">Rank cars</button></div>
+      <div id="affOut"></div>
+      <h2>Sales orders</h2>
+      <div class="grid3">
+        <input id="oDealer" placeholder="dealer">
+        <select id="oPrio"><option value="1">priority 1</option><option value="2">priority 2</option><option value="3">priority 3 (urgent)</option></select>
+        <input id="oDue" type="datetime-local">
+      </div>
+      <textarea id="oLines" rows="2" placeholder="Kiger RXT Ice Cool White 2"></textarea>
+      <div class="row"><button id="oAdd">Add order</button><button id="oList">Open orders</button></div>
+      <div id="oOut"></div>
+    </section>
+
+    <!-- ===================================================== drivers -->
+    <section id="tab-drivers" class="tab">
+      <div id="drvCap"></div>
+      <div class="row"><input id="dId" placeholder="DO13"><input id="dName" placeholder="name"><select id="dPool"><option>outbound</option><option>inbound</option></select><button id="dAdd">Add driver</button></div>
+      <div id="drvTable"></div>
+    </section>
+
+    <!-- ===================================================== audit -->
+    <section id="tab-audit" class="tab">
+      <h2>Conflicts</h2>
+      <button id="cfScan">Scan now</button>
+      <div id="cfOut"></div>
+      <h2>Active moves</h2>
+      <button id="mvBtn">Refresh</button>
+      <div id="mvOut"></div>
+      <h2>Audit log</h2>
+      <div class="row"><input id="auFilter" placeholder="action contains (e.g. closure, vehicle, layout)"><button id="auBtn">Show</button></div>
+      <div id="auOut"></div>
+    </section>
+  </aside>
+</main>
+<div id="toast" hidden></div>
+<script src="/ops/vendor/leaflet.js"></script>
+<script src="/ops/vendor/leaflet-geoman.min.js"></script>
+<script src="/ops/static/app.js"></script>
+</body>
+</html>

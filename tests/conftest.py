@@ -7,6 +7,10 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+# operations layer state (overlay, ops.db, uploaded assets) goes to a throw-away folder, never data/ops
+import os, tempfile  # noqa: E401,E402
+os.environ.setdefault("YARD_OPS_DIR", tempfile.mkdtemp(prefix="yard_ops_test_"))
+
 
 @pytest.fixture(scope="session")
 def yard():

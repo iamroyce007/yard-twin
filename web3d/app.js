@@ -61,7 +61,7 @@ scene.add(new THREE.HemisphereLight(0xffffff, 0x445060, 1.2));
 const sun = new THREE.DirectionalLight(0xffffff, 1.7); sun.position.set(-300, 600, 200); scene.add(sun);
 
 const G = { ground: new THREE.Group(), slots: new THREE.Group(), lanes: new THREE.Group(), bld: new THREE.Group(), alt: new THREE.Group(),
-  graph: new THREE.Group(), oneway: new THREE.Group(), cars: new THREE.Group(), route: new THREE.Group() };
+  graph: new THREE.Group(), oneway: new THREE.Group(), cars: new THREE.Group(), route: new THREE.Group(), ops: new THREE.Group() };
 Object.values(G).forEach((g) => scene.add(g));
 G.alt.visible = G.graph.visible = G.oneway.visible = false;
 let manifest, assets, markings, extent, cars, catalog, structures, groundImg;
@@ -541,6 +541,8 @@ function applyLive(m) {
     else { if (m.v != null) r.v = m.v; if (m.gear) r.gear = m.gear === "F" ? "D" : m.gear; if (m.steer != null) r.steerT = m.steer; fleet.target(r, m.x, m.y, m.h || 0, 0.32); }
   } else if (m.k === "loaded") { fleet.remove(m.vin); if (selKey === m.vin) select(null); }
   else if (m.k === "truck") { if (m.status === "OUT") trucks.remove(m.truck_id); else if (m.x != null) trucks.set(m.truck_id, m.x, m.y, m.heading || 0); }
+  else if (m.k === "overlay") { clearTimeout(opsTimer); opsTimer = setTimeout(refreshOps, 400); }
+  else if (m.k === "layout") setTimeout(() => location.reload(), 1500);
 }
 async function loadDetections() {
   fleet.clear(); trucks.clear(); stopTrips();
@@ -896,6 +898,60 @@ function oneWayLines(d) {
   return grp;
 }
 
+// ------------------------------------------------------------------ runtime closures / lane rules (/ops overlay, ENU metres)
+let opsTimer = null;
+async function refreshOps() {
+  let d; try { d = await j("/ops/overlay/geo?enu=1"); } catch (e) { return; }
+  G.ops.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+  G.ops.clear();
+  const rings = { closed: [], cut: [], cap: [] }, fence = [], lanes = { closed: [] }, rule = new Map(), arrows = [];
+  const polys = (g) => (g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : []);
+  const lines = (g) => (g.type === "LineString" ? [g.coordinates] : g.type === "MultiLineString" ? g.coordinates : []);
+  const ACC = { car_only: 0x4aa3ff, truck_only: 0xff7f0e, no_entry: 0xf85149, emergency_only: 0xbc8cff, restricted: 0xbc8cff };
+  for (const f of d.features) {
+    const p = f.properties, g = f.geometry;
+    if (p.layer === "closed_slot") polys(g).forEach((pg) => rings.closed.push(pg[0]));
+    else if (p.layer === "cut_off_slot") polys(g).forEach((pg) => rings.cut.push(pg[0]));
+    else if (p.layer === "zone_cap") polys(g).forEach((pg) => rings.cap.push(pg[0]));
+    else if (p.layer === "closure_area") {
+      for (const pg of polys(g)) {
+        const m = new THREE.Mesh(shapeGeom(pg[0]), new THREE.MeshBasicMaterial({ color: p.status === "active" ? 0xf85149 : 0xe3b341, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false }));
+        m.rotation.x = -Math.PI / 2; m.position.y = 0.15; G.ops.add(m);
+        const r = pg[0];                     // construction fence: rails at 0.4 m and 1.1 m, posts every ~3 m
+        for (let i = 0; i + 1 < r.length; i++) {
+          const a = r[i], b = r[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          for (const h of [0.4, 1.1]) fence.push(a[0], h, -a[1], b[0], h, -b[1]);
+          for (let t = 0; t < L; t += 3) { const x = a[0] + (b[0] - a[0]) * t / L, y = a[1] + (b[1] - a[1]) * t / L; fence.push(x, 0, -y, x, 1.2, -y); }
+        }
+      }
+    } else if (p.layer === "closure_lane") lines(g).forEach((l) => lanes.closed.push(l));
+    else if (p.layer === "lane_rule") {
+      const c = ACC[p.access] || 0xffd166;
+      if (!rule.has(c)) rule.set(c, []);
+      lines(g).forEach((l) => {
+        rule.get(c).push(l);
+        if ((p.direction === "forward" || p.direction === "reverse") && l.length > 1) {
+          const k = Math.floor((l.length - 1) / 2), a = l[k], b = l[k + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+          const ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, s = 2.2;
+          arrows.push(mx + ux * s, 0.35, -(my + uy * s), mx - ux * s - uy * s, 0.35, -(my + uy * -s + ux * s), mx - ux * s + uy * s, 0.35, -(my - uy * s - ux * s));
+        }
+      });
+    }
+  }
+  if (rings.closed.length) G.ops.add(lineRings(rings.closed, rings.closed.map(() => 0xf85149), 0.18));
+  if (rings.cut.length) G.ops.add(lineRings(rings.cut, rings.cut.map(() => 0xbc8cff), 0.18));
+  if (rings.cap.length) G.ops.add(lineRings(rings.cap, rings.cap.map(() => 0x3fb950), 0.2));
+  const segs = (ls, colour, y) => {
+    const pos = []; for (const l of ls) for (let i = 1; i < l.length; i++) pos.push(l[i - 1][0], y, -l[i - 1][1], l[i][0], y, -l[i][1]);
+    const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    return new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: colour }));
+  };
+  if (fence.length) { const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(fence, 3)); G.ops.add(new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0xff8c42 }))); }
+  if (lanes.closed.length) G.ops.add(segs(lanes.closed, 0xf85149, 0.3));
+  for (const [c, ls] of rule) G.ops.add(segs(ls, c, 0.28));
+  if (arrows.length) { const tg = new THREE.BufferGeometry(); tg.setAttribute("position", new THREE.Float32BufferAttribute(arrows, 3)); G.ops.add(new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ color: 0xffd166, side: THREE.DoubleSide }))); }
+}
+
 // ------------------------------------------------------------------ route planner (Phase 5 API)
 let routeData = null, lastRoute = null;
 function placeKey(v) {
@@ -1153,6 +1209,7 @@ function frame(now) {
 }
 
 await loadScene();
+refreshOps();
 renderCatalog();
 map2d.init();
 await startLive();

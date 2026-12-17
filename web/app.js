@@ -18,15 +18,43 @@ const paths = new Map();
 let alertsData = [], trucksData = new Map();
 let fmtClock = (s) => (s || "").replace("T", " ");
 
+map.createPane("ops").style.zIndex = 450;          // above the slot canvas
+const opsRenderer = L.canvas({ pane: "ops", padding: 0.3 });
+const overlayLayer = L.layerGroup().addTo(map);   // runtime closures / lane rules from /ops (ops/api.py)
+let closedSlots = new Set(), cutSlots = new Set();
 function slotStyle(i) {
   const ch = slotStatus[i] || "F";
   const s = slots[i];
+  if (closedSlots.has(s[0]) || cutSlots.has(s[0]))
+    return { color: closedSlots.has(s[0]) ? "#f85149" : "#bc8cff", weight: 1.2, fillColor: COL[ch], fillOpacity: ch === "F" ? 0.15 : 0.85, renderer: canvas };
   return { color: s[3] === "unverified" ? "#556" : "#223", weight: 0.4, dashArray: s[3] === "unverified" ? "2 2" : null,
            fillColor: COL[ch], fillOpacity: ch === "F" ? 0.35 : 0.85, renderer: canvas };
 }
 
 async function j(url, opt) { const r = await fetch(url, opt); if (!r.ok) throw new Error(await r.text()); return r.json(); }
 const post = (url, body) => j(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+
+async function refreshOverlay() {
+  let g; try { g = await j("/ops/overlay/geo"); } catch (e) { return; }
+  const prev = new Set([...closedSlots, ...cutSlots]);
+  closedSlots = new Set(); cutSlots = new Set(); overlayLayer.clearLayers();
+  for (const f of g.features) {
+    const p = f.properties;
+    if (p.layer === "closed_slot") closedSlots.add(p.slot_id);
+    else if (p.layer === "cut_off_slot") cutSlots.add(p.slot_id);
+    else if (p.layer === "closure_area")
+      overlayLayer.addLayer(L.geoJSON(f, { pane: "ops", renderer: opsRenderer, style: { color: p.status === "active" ? "#f85149" : "#e3b341", weight: 2, dashArray: p.status === "active" ? null : "6 4", fillOpacity: 0.18 } })
+        .bindTooltip(`${p.kind} ${p.id} · ${p.status}${p.reason ? " · " + esc(p.reason) : ""}${p.end ? "<br>until " + p.end.replace("T", " ") : ""}`));
+    else if (p.layer === "closure_lane")
+      overlayLayer.addLayer(L.geoJSON(f, { pane: "ops", renderer: opsRenderer, style: { color: "#f85149", weight: 6, opacity: 0.8, dashArray: "8 6" } }).bindTooltip(`Lane ${p.lane_id} closed (${p.id})`));
+    else if (p.layer === "lane_rule")
+      overlayLayer.addLayer(L.geoJSON(f, { pane: "ops", renderer: opsRenderer, style: { color: { car_only: "#4aa3ff", truck_only: "#ff7f0e", no_entry: "#f85149", emergency_only: "#bc8cff", restricted: "#bc8cff" }[p.access] || "#ffd166", weight: 4, opacity: 0.85 } })
+        .bindTooltip(`Lane ${p.lane_id}: ${p.direction || "as built"}${p.speed_kmh ? ", " + p.speed_kmh + " km/h" : ""}${p.access ? ", " + p.access : ""}`));
+    else if (p.layer === "zone_cap")
+      overlayLayer.addLayer(L.geoJSON(f, { pane: "ops", renderer: opsRenderer, style: { color: p.used >= p.capacity ? "#f85149" : "#3fb950", weight: 2, dashArray: "2 4", fill: false } }).bindTooltip(`${p.zone_id}: ${p.used}/${p.capacity} cap`));
+  }
+  for (const id of new Set([...prev, ...closedSlots, ...cutSlots])) { const i = slotIndex[id]; if (i != null) slotLayers[i].setStyle(slotStyle(i)); }
+}
 
 async function init() {
   const [st, sl, stat] = await Promise.all([j("/yard/static"), j("/yard/slots"), j("/state")]);
@@ -65,6 +93,7 @@ async function init() {
   $("#speed").value = String(stat.speed);
   $("#policy").value = stat.policy;
   connect();
+  refreshOverlay();
   refreshKpis(); setInterval(refreshKpis, 4000);
   setInterval(() => { renderTrucks(); }, 1000);
   j("/sim/status").then((s) => ($("#sources").textContent = s.sources.join(", ")));
@@ -118,12 +147,14 @@ function connect() {
         const old = paths.get(m.vin); if (old) pathLayer.removeLayer(old);
         paths.set(m.vin, pl); pathLayer.addLayer(pl);
       } else if (m.k === "loaded") removeMover(m.vin);
+      else if (m.k === "overlay") { clearTimeout(ovTimer); ovTimer = setTimeout(refreshOverlay, 400); }
+      else if (m.k === "layout") setTimeout(() => location.reload(), 1500);
     }
     if (alertDirty) { renderAlerts(); alertDirty = false; }
   };
   ws.onclose = () => setTimeout(connect, 2000);
 }
-let alertDirty = false;
+let alertDirty = false, ovTimer = null;
 
 function renderAlerts() {
   $("#alertCount").textContent = `(${alertsData.length})`;
@@ -201,6 +232,7 @@ $("#speed").onchange = () => post("/sim/speed", { speed: +$("#speed").value });
 $("#btnPause").onclick = async () => { const s = await j("/sim/status"); await post(s.paused ? "/sim/resume" : "/sim/pause"); $("#btnPause").textContent = s.paused ? "⏸" : "▶"; };
 $("#policy").onchange = async () => { await post("/sim/start", { policy: $("#policy").value, speed: +$("#speed").value, restart: true }); location.reload(); };
 $("#showCars").onchange = () => movers.forEach((mk, k) => { if (!k.startsWith("truck:")) $("#showCars").checked ? mk.addTo(map) : map.removeLayer(mk); });
+$("#showClosures").onchange = () => $("#showClosures").checked ? overlayLayer.addTo(map) : map.removeLayer(overlayLayer);
 $("#showPaths").onchange = () => $("#showPaths").checked ? pathLayer.addTo(map) : map.removeLayer(pathLayer);
 
 $("#whatif").onsubmit = async (e) => {

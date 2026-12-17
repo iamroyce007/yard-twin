@@ -162,6 +162,9 @@ class Audit:
         self.clock = clock
 
     def record(self, user: str, role: str, action: str, target: str | None = None, **detail):
+        if role == "-":
+            from ops.auth import current_role
+            role = (current_role() or "-") if user != "system" else "system"
         x(self.con, "INSERT INTO audit_log (ts, twin_ts, user, role, action, target, detail_json) VALUES (?,?,?,?,?,?,?)",
           (now_iso(), self.clock(), user, role, action, target, json.dumps(detail, default=str) if detail else None))
 

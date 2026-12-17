@@ -12,6 +12,7 @@ trusted and a missing role is `ops.auth.default_role`. Configure tokens before a
 """
 from __future__ import annotations
 
+import contextvars
 from dataclasses import dataclass
 
 from fastapi import HTTPException, Request
@@ -65,8 +66,17 @@ def identify(request: Request) -> Identity:
     return Identity(request.headers.get("x-user") or "anonymous", role)
 
 
+_ROLE: contextvars.ContextVar[str | None] = contextvars.ContextVar("ops_role", default=None)
+
+
+def current_role() -> str | None:
+    """Role of the request being served (set by require), for audit rows written deep in helpers."""
+    return _ROLE.get()
+
+
 def require(request: Request, perm: str) -> Identity:
     ident = identify(request)
+    _ROLE.set(ident.role)
     if not ident.can(perm):
         raise HTTPException(403, f"role {ident.role!r} may not {perm} (needs {PERMISSIONS.get(perm, 'admin')})")
     return ident

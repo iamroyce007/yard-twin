@@ -254,6 +254,7 @@ app.mount("/3d/app", StaticFiles(directory=WEB3D, html=True), name="web3d")
 app.mount("/3d/data", StaticFiles(directory=DATA / "3d"), name="data3d")
 (ROOT / "ops" / "web").mkdir(exist_ok=True)
 app.mount("/ops/static", StaticFiles(directory=ROOT / "ops" / "web"), name="ops_web")
+app.mount("/ops/vendor", StaticFiles(directory=ROOT / "annotator" / "vendor"), name="ops_vendor")
 
 
 @app.get("/")

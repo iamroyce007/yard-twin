@@ -117,8 +117,14 @@ class Roster:
             out["outbound"]["sim_busy"] = sim.out_drivers.count
             out["inbound"]["sim_queue"] = len(sim.in_drivers.queue)
             out["outbound"]["sim_queue"] = len(sim.out_drivers.queue)
-        out["max_simultaneous_moves"] = len(self.available())
-        out["max_simultaneous_loading_moves"] = len(self.available("outbound"))
+            # the twin's own (synthetic) moves also hold drivers: free = roster available, capped by the twin's free seats
+            for p, res in (("inbound", sim.in_drivers), ("outbound", sim.out_drivers)):
+                out[p]["free"] = max(0, min(out[p]["available"], res.capacity - res.count))
+        else:
+            for p in POOLS:
+                out[p]["free"] = out[p]["available"]
+        out["max_simultaneous_moves"] = sum(out[p]["free"] for p in POOLS)
+        out["max_simultaneous_loading_moves"] = out["outbound"]["free"]
         return out
 
     def table(self) -> list[dict]:

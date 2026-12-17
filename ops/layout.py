@@ -258,7 +258,12 @@ def new_lot(fc: dict, zone: dict, zone_id: str | None = None, slot_type: str | N
               properties=dict(kind="parking_zone", zone_id=zid, zone_name=name or zid, slot_type=slot_type or "MIXED",
                               capacity=int(capacity) if capacity is not None else len(sf), slots=len(sf), edited=True,
                               source="user:new_lot", fid=f"parking_zone:{zid}:{now}"))
-    return dict(zone=zf, slots=sf, aisles=lf, zone_id=zid, info={k: v for k, v in info.items() if isinstance(v, (int, float, str))})
+    info = {k: v for k, v in info.items() if isinstance(v, (int, float, str))}
+    if bnd is not None and not bnd.buffer(2).contains(zg):
+        info["warning"] = ("the lot reaches outside the yard boundary: slots outside it are not generated; "
+                           "extend the boundary first" if sf else
+                           "the lot is outside the yard boundary, so no slots were generated: extend the boundary first")
+    return dict(zone=zf, slots=sf, aisles=lf, zone_id=zid, info=info)
 
 
 def crop(fc: dict, polygon: dict) -> dict:

@@ -954,7 +954,7 @@ def truck_plan(request: Request, body: dict = Body(...)):
 
 @router.post("/trucks/{tid}/{op}")
 def truck_op(tid: str, op: str, request: Request, body: dict = Body(default={})):
-    ident = require(request, "truck.event" if op in ("delay", "breakdown", "cancel") else "loading.plan")
+    ident = require(request, "truck.event")        # floor operations: dispatch, car count, delay, breakdown, cancel
     lv, ctx = _ctx()
     tb = ctx.trucks
     with lv.lock:

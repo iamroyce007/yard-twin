@@ -266,6 +266,10 @@ class OpsContext:
         elif self.st.preferred:
             parking.restore_preferred(self)
         self.trucks.tick()
+        if int(self.now_s()) // 60 != getattr(self, "_last_sync", -1):
+            self._last_sync = int(self.now_s()) // 60
+            if self.closed is not None and (self.closed.any() or self.cut_off.any()):
+                parking._sync_tracking(self)              # closed slots freed by tracking show BLOCKED, not FREE
         if int(self.now_s()) // 300 != getattr(self, "_last_sample", -1):
             self._last_sample = int(self.now_s()) // 300
             self.roster.sample()
