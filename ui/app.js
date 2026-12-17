@@ -922,12 +922,19 @@ addEventListener("message", (e) => {
   if (m.type === "ready") { ready3d = true; while (q3d.length) post3d(q3d.shift()); $$("#look3d button").forEach((b) => b.classList.toggle("on", b.dataset.look === m.look)); }
   if (m.type === "select" && m.vin && m.vin.length === 17) showVehicle(m.vin);
   if (m.type === "look") $$("#look3d button").forEach((b) => b.classList.toggle("on", b.dataset.look === m.look));
+  if (m.type === "perf") {
+    localStorage.setItem("yt.3dslow", m.level >= 3 ? "1" : "");
+    if (m.level >= 2 && !perfTold) { perfTold = true;
+      toast("3D is in low-power mode on this computer (no fast 3D graphics), so the page stays responsive. Map view is the fastest."); }
+  }
 });
+let perfTold = false;
 function minBoard() { if (!$("#board").hidden) { $("#board").classList.add("min"); $("#boardMin").textContent = "▴"; } }
 function setView(v) {
   $("#main").className = "v-" + v; minBoard();
   $$("#viewSeg button").forEach((b) => b.classList.toggle("on", b.dataset.view === v));
-  if (v !== "map" && !frame3d) { frame3d = $("#view3d"); frame3d.src = "/3d/app/index.html?embed=1"; }
+  if (v !== "map" && !frame3d) { frame3d = $("#view3d"); frame3d.src = "/3d/app/index.html?embed=1" + (localStorage.getItem("yt.3dslow") ? "&lowpower=1" : ""); }
+  post3d({ type: "pause", on: v === "map" });           // the 3D does not render while it is not on screen
   localStorage.setItem("yt.view", v);
   setTimeout(() => map && map.invalidateSize(), 60);
   if (v !== "map" && map) { const c = map.getCenter(); post3d({ type: "fly", ...enuOf([c.lng, c.lat]), dist: Math.max(120, 40 * Math.pow(2, 20 - map.getZoom())) }); }
@@ -1013,6 +1020,10 @@ async function search(ev) {
   if (d.vehicles.length === 1) return showVehicle(d.vehicles[0].vin);
   openAcc("vehicles"); $("#vSearch [name=vin]").value = q; searchVehicles();
 }
+document.addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (e.target.id === "newTruck" && !(typeof B !== "undefined" && B.ready)) { e.stopImmediatePropagation(); toast("The yard is still loading: try again in a few seconds", true); }
+}, true);
 function wireTop() {
   $("#search").addEventListener("submit", search);
   document.addEventListener("keydown", (e) => { if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); $("#q").focus(); } });
@@ -1066,7 +1077,8 @@ async function listDefects() {
   const st = await GET("/ops/status"); statusData = st;
   const bays = yardStatic.features.filter((f) => f.properties.kind === "obl_bay").map((f) => f.properties.bay_id).sort();
   $$("select.bays").forEach((s) => { s.innerHTML = (s.id === "affBay" ? "" : s.options[0].outerHTML) + bays.map((b) => `<option>${b}</option>`).join(""); });
-  loadCatalog().then(() => B.init(bays));
+  B.init(bays); B.ready = true;                      // the truck form works as soon as the map is up
+  loadCatalog().then(() => { B.sig = null; });         // redraw the truck editor with the model list
   PEN.init();
   VinBox.attach($("#q"), { scope: "all", onPick: (vin) => showVehicle(vin) });
   VinBox.attach($("#vSearch [name=vin]"), { scope: "all", onPick: (vin) => showVehicle(vin) });
@@ -1077,7 +1089,9 @@ async function listDefects() {
   pollDash(); setInterval(pollDash, 2000);
   setInterval(() => { if (accOpen("trucks")) renderTrucks(); }, 4000);
   connectWS();
-  setView(new URLSearchParams(location.search).get("view") || localStorage.getItem("yt.view") || "map");
+  // reopen the last view, except a 3D view that was too slow on this computer (it would freeze the page on load)
+  const lastView = localStorage.getItem("yt.view") || "map";
+  setView(new URLSearchParams(location.search).get("view") || (lastView !== "map" && localStorage.getItem("yt.3dslow") ? "map" : lastView));
   const h = location.hash.slice(1); selectTab(TABS[h] ? h : tabOf(ACC[h] || h || "overview"));
   if (accOpen("trucks")) { renderTrucks(); loadAffinity(); }
   listDefects().catch(() => {});

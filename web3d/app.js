@@ -282,6 +282,7 @@ function kitFor(name, lod, hero, dims) {
 }
 const MAT = {
   paint: new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.1, envMapIntensity: 0.35 }),
+  lod: new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.1, envMapIntensity: 0.35 }),
   paintVC: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.1, envMapIntensity: 0.35 }),
   glass: new THREE.MeshStandardMaterial({ color: 0x141c26, roughness: 0.1, metalness: 0.2, envMapIntensity: 0.8 }),
   wheel: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, envMapIntensity: 0.3 }),
@@ -294,8 +295,22 @@ const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Eul
 function paintHex(name, model) { if (!name) return assets.default_colour; if (name.startsWith("#")) return name; return assets.colours_by_model?.[model]?.[name] || assets.colours[name] || assets.default_colour; }
 function roofHex(paint, model) { if (!paint || !paint.endsWith("dual-tone")) return paintHex(paint, model); return assets.roof_by_model?.[model]?.[paint] || assets.roof_colours[paint] || assets.roof_fallback; }
 
+// low-detail car: lower body + cabin boxes fitted to the kit's size
+const _lodCache = new Map();
+function lodGeom(k) {
+  const key = k.body.uuid; if (_lodCache.has(key)) return _lodCache.get(key);
+  k.body.computeBoundingBox(); (k.roof.computeBoundingBox(), 0);
+  const b = k.body.boundingBox.clone().union(k.roof.boundingBox), s = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
+  const lower = new THREE.BoxGeometry(s.x, s.y * 0.55, s.z); lower.translate(c.x, b.min.y + s.y * 0.275, c.z);
+  const cabin = new THREE.BoxGeometry(s.x * 0.86, s.y * 0.45, s.z * 0.5); cabin.translate(c.x, b.min.y + s.y * 0.775, c.z - s.z * 0.03);
+  for (const g of [lower, cabin]) { g.deleteAttribute("uv"); }
+  const g = mergeGeometries([lower, cabin]); _lodCache.set(key, g); return g;
+}
+function lodPhotoMat(k) { return new THREE.MeshStandardMaterial({ color: k.bodyMat?.color?.clone?.() || new THREE.Color(0xd9dde2), roughness: 0.5, metalness: 0.3 }); }
+
 class Fleet {
   constructor(group) {
+    this.far = false;
     this.part = {}; this.rec = new Map(); this.moving = new Set(); this.dirty = new Set(); this.hidden = null; this.group = group;
     for (const name of Object.keys(KIT)) if (!KIT[name].photo) this.partFor(name);
   }
@@ -316,6 +331,12 @@ class Fleet {
     const pm = k.photo ? k.bodyMat : k.paintMat || MAT.paint;
     Object.assign(P, { body: mk(k.body, pm, cap, !k.photo, old?.body, 1), roof: mk(k.roof, pm, cap, !k.photo, old?.roof, 1),
       glass: mk(k.glass, k.glassMat || MAT.glass, cap, false, old?.glass, 1), wheel: mk(k.wheel, MAT.wheel, cap * 4, false, old?.wheel, 4) });
+    // low-detail stand-in (~24 triangles instead of ~1,800): same instance matrices and paint as the body
+    if (P.lod) { this.group.remove(P.lod); P.lod.dispose(); }
+    const lod = new THREE.InstancedMesh(lodGeom(k), k.photo ? lodPhotoMat(k) : MAT.lod, cap);
+    lod.instanceMatrix = P.body.instanceMatrix; if (P.body.instanceColor) lod.instanceColor = P.body.instanceColor;
+    lod.count = P.body.count; lod.frustumCulled = false; lod.visible = this.far; lod.userData.mat0 = lod.material;
+    this.group.add(lod); P.lod = lod;
     P.cap = cap; if (this.fsd) this.setFsd(true);
   }
   model(m) { return KIT[m] ? m : GENERIC; }
@@ -392,10 +413,17 @@ class Fleet {
     P.n--; P.keys.length = P.n; this.rec.delete(key); this.moving.delete(key); this.dirty.add(r.pk);
   }
   clear() { for (const P of Object.values(this.part)) P.n = 0, P.keys = []; this.rec.clear(); this.moving.clear(); Object.keys(this.part).forEach((m) => this.dirty.add(m)); }
-  flush(wheelsOn) {
+  // far = draw the low-detail stand-ins (overview distances, or a slow computer)
+  setFar(far) {
+    if (far === this.far) return; this.far = far;
+    for (const P of Object.values(this.part)) { P.body.visible = P.roof.visible = P.glass.visible = !far; P.lod.visible = far; }
+  }
+  flush(wheelsOn, far = false) {
+    this.setFar(far); if (far) wheelsOn = false;
     for (const m of this.dirty) {
       const P = this.part[m];
       for (const im of [P.body, P.roof, P.glass]) { im.count = P.n; im.instanceMatrix.needsUpdate = true; }
+      P.lod.count = P.n;
       P.wheel.count = P.n * P.k.wheels.length; P.wheel.instanceMatrix.needsUpdate = true;
     }
     this.dirty.clear();
@@ -404,7 +432,7 @@ class Fleet {
   get count() { return this.rec.size; }
   setFsd(on) {
     this.fsd = on;
-    for (const P of Object.values(this.part)) for (const im of [P.body, P.roof]) {
+    for (const P of Object.values(this.part)) for (const im of [P.body, P.roof, P.lod]) {
       if (on && im.material !== MAT.fsd) { im.userData.ic = im.instanceColor; im.instanceColor = null; im.material = MAT.fsd; }
       else if (!on && im.material === MAT.fsd) { im.instanceColor = im.userData.ic; im.userData.ic = null; im.material = im.userData.mat0; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
     }
@@ -1249,17 +1277,61 @@ $("#rpLoad").onclick = loadReplay;
 $("#rpPlay").onclick = () => { R.playing = !R.playing; $("#rpPlay").textContent = R.playing ? "⏸" : "▶"; };
 $("#rpSlider").oninput = () => seek(R.t0 + ($("#rpSlider").value / 1000) * (R.t1 - R.t0));
 
+// ------------------------------------------------------------------ performance governor
+// Embedded in the one-page app the 3D shares the page's main thread: on a computer without fast 3D graphics a
+// single frame can take seconds and freeze every button. So: time each frame, step quality down while frames are
+// slow (resolution, then shadows, then frame rate), always leave the page at least half of the time, and stop
+// rendering while the 3D is not on screen.
+const PERF = {
+  level: 0, costs: [], fastSince: 0, paused: false, pending: false,
+  LEVELS: [ { pr: PR_MAX, shadow: true, rest: 0 }, { pr: 1, shadow: true, rest: 0.5 }, { pr: 0.75, shadow: false, rest: 1 },
+            { pr: 0.5, shadow: false, rest: 2 }, { pr: 0.35, shadow: false, rest: 4 } ],
+  apply() {
+    const L = this.LEVELS[this.level];
+    pr = Math.min(pr, L.pr); PR_MAX = L.pr; renderer.setPixelRatio(pr = L.pr);
+    day.sun.castShadow = L.shadow;           // light-state change makes three.js rebuild the shaders without shadows
+    post({ type: "perf", level: this.level, max: this.LEVELS.length - 1 });
+  },
+  // real cost of the previous frame: time since it started, minus the rest we gave the page
+  gap(now) { const g = this.prevStart ? now - this.prevStart - (this.waited || 0) : 0; this.prevStart = now; return g; },
+  note(cost, now) {
+    this.n = (this.n || 0) + 1;
+    // one very slow frame (after the first few, which compile shaders) is enough to step down at once
+    if (cost > 250 && this.n > 4 && this.level < 2) { this.level = 2; this.costs = []; this.fastSince = 0; this.apply(); return; }
+    this.costs.push(cost); if (this.costs.length > 8) this.costs.shift();
+    if (this.costs.length < 4) return;
+    const avg = this.costs.reduce((s, x) => s + x, 0) / this.costs.length;
+    if (avg > 70 && this.level < this.LEVELS.length - 1) { this.level++; this.costs = []; this.fastSince = 0; this.apply(); }
+    else if (avg < 24 && this.level > 0) { if (!this.fastSince) this.fastSince = now; else if (now - this.fastSince > 8000) { this.level--; this.costs = []; this.fastSince = 0; this.apply(); } }
+    else this.fastSince = 0;
+  },
+  // next frame: after a slow frame wait (cost x rest) so the page always gets its share of the main thread
+  next(cost) {
+    if (this.paused || this.pending) return; this.pending = true;
+    const wait = cost > 40 ? Math.min(4000, cost * Math.max(1, this.LEVELS[this.level].rest)) : 0;
+    this.waited = wait;
+    const go = () => requestAnimationFrame((t) => { this.pending = false; frame(t); });
+    wait ? setTimeout(go, wait) : go();
+  },
+  pause(on) { this.paused = !!on; this.prevStart = 0; if (!on) { last = performance.now(); this.next(0); } },
+};
+document.addEventListener("visibilitychange", () => PERF.pause(document.hidden || (EMBED && PERF.hiddenByPage)));
+
 // ------------------------------------------------------------------ render loop
 let shadowT = 0, last = performance.now(), fps = 60, fpsAcc = 0, fpsN = 0, sideT = 0;
 function frame(now) {
+  if (PERF.paused) return;
+  const cost = PERF.gap(performance.now());
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   fpsAcc += dt; fpsN++; if (fpsAcc > 0.5) { fps = fpsN / fpsAcc; fpsAcc = fpsN = 0;
-    const want = fps < 50 ? Math.max(0.75, pr - 0.25) : (fps > 58 ? Math.min(PR_MAX, pr + 0.25) : pr);
+    const want = fps < 50 ? Math.max(0.75 * PR_MAX, pr - 0.25) : (fps > 58 ? Math.min(PR_MAX, pr + 0.25) : pr);
     if (want !== pr) { pr = want; renderer.setPixelRatio(pr); } }
   if (src === "replay" && R.playing && R.ev.length) { R.t += dt * 1000 * +$("#rpSpeed").value; if (R.t > R.t1) { R.t = R.t1; R.playing = false; } advance(R.t); }
   stepMoving(now, dt); stepTrips(dt); stepStress(dt);
   const dist = camera.position.distanceTo(controls.target);
-  fleet.flush(view === "chase" || view === "fsd" || dist < 160);
+  // detailed cars only up close; overview distances (and slow computers) draw the low-detail stand-ins
+  const near = view === "chase" || view === "fsd" || view === "model";
+  fleet.flush(near || dist < 160, !near && (PERF.level >= 2 || dist > 320));
   updateHero(); updateCamera(dt);
   if (look === "clean") { day.follow(controls.target, dist); if (now - shadowT > 700) { shadowT = now; const cs = dist < 450; G.cars.traverse((o) => { if (o.isMesh) o.castShadow = cs; }); } }
   const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -1277,7 +1349,7 @@ function frame(now) {
     }
   }
   if (now - sideT > 500) { sideT = now; renderBand(); if (Math.random() < 0.2) refreshSide(); if (selKey && fleet.moving.has(selKey)) renderSel(); }
-  requestAnimationFrame(frame);
+  PERF.note(cost, now); PERF.next(cost);
 }
 
 await loadScene();
@@ -1286,7 +1358,8 @@ renderCatalog();
 map2d.init();
 await startLive();
 setView(QS.get("view") || "orbit");
-requestAnimationFrame(frame);
+if (QS.has("lowpower")) { PERF.level = PERF.LEVELS.length - 2; PERF.apply(); }
+PERF.next(0);
 // ------------------------------------------------------------------ embed API (one-page app at /): window.postMessage both ways
 function post(m) { if (EMBED && parent !== window) parent.postMessage({ src: "yard3d", ...m }, location.origin); }
 addEventListener("message", (e) => {
@@ -1299,6 +1372,8 @@ addEventListener("message", (e) => {
   if (m.type === "look") setLook(m.look);
   if (m.type === "layer") { const cb = $(`[data-layer="${m.name}"]`); if (cb) { cb.checked = !!m.on; cb.onchange(); } }
   if (m.type === "ops") refreshOps();
+  if (m.type === "pause") { PERF.hiddenByPage = !!m.on; PERF.pause(m.on || document.hidden); }
+  if (m.type === "quality" && Number.isInteger(m.level)) { PERF.level = Math.max(0, Math.min(PERF.LEVELS.length - 1, m.level)); PERF.costs = []; PERF.apply(); }
   if (m.type === "route" && m.data) showRoute(m.data);
   if (m.type === "home") { const [x0, y0, x1, y1] = extent; const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; setView("orbit");
     camera.position.copy(V(cx - 250, cy - 420, 380)); controls.target.copy(V(cx, cy, 0)); }
@@ -1321,4 +1396,4 @@ function bench(n = 30) {
     cars: fleet.count, moving_per_frame: fleet.moving.size + (stress ? stress.keys.length : 0), triangles: renderer.info.render.triangles,
     draw_calls: renderer.info.render.calls, canvas_px: [canvas.width, canvas.height] };
 }
-window.twin = { bench, renderer, hero, scene, fleet, select, setView, camera, controls, map2d, V, get selKey() { return selKey; } };   // console / screenshots
+window.twin = { PERF, bench, renderer, hero, scene, fleet, select, setView, camera, controls, map2d, V, get selKey() { return selKey; } };   // console / screenshots

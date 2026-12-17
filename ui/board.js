@@ -57,7 +57,9 @@ const B = {
       const cap = parseInt(fd.capacity, 10);
       if (!(cap >= 1 && cap <= 40)) return toast("Capacity must be 1 to 40 cars", true);
       const body = { truck_id: fd.truck_id || undefined, capacity: cap, bay: fd.bay || undefined, eta: fromLocal(fd.eta) || undefined, carrier: fd.carrier || undefined, dealer: fd.dealer || undefined };
-      let t; try { t = await POST("/ops/trucks", body); } catch { return; }
+      const btn = f.querySelector("button.primary"); if (btn?.disabled) return;
+      let t; try { if (btn) { btn.disabled = true; btn.dataset.txt = btn.textContent; btn.textContent = "Creating…"; } t = await POST("/ops/trucks", body); }
+      catch { return; } finally { if (btn) { btn.disabled = false; btn.textContent = btn.dataset.txt; } }
       toast(`Truck ${t.truck_id} created (${t.capacity} cars). Now add its cars.`);
       f.truck_id.value = ""; await renderTrucks(); this.select(t.truck_id);
     });

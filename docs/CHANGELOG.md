@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-12-18: "unable to create truck, frozen" fixed
+
+- **The page froze in Split and 3D view** on computers without fast 3D graphics: all ~6,400 parked cars were drawn
+  as full models every frame (11.7 million triangles), about 2 s per frame, and the 3D shares the page's main
+  thread, so every button (Create truck included) waited. Fixed:
+  - low-detail stand-ins for the cars at overview distances (2.4 million triangles in total; full models up close);
+  - a performance governor measures the real frame time and steps down (resolution, shadows, frame rate, stand-ins
+    everywhere) and always leaves the page at least half of the time; one very slow frame is enough to step down;
+  - the 3D stops rendering while Map view is shown or the browser tab is hidden;
+  - a 3D view that was slow is not reopened automatically on the next page load (the page starts in Map view);
+  - a notice tells you when 3D is in low-power mode.
+- **Create truck clicked while the page was still loading reloaded the page** (the form was not wired yet). No form
+  on the page can reload it any more, the truck form is ready as soon as the map is (about 2 s), an early click says
+  "The yard is still loading", and the button shows "Creating…" and ignores double clicks.
+- Measured with software graphics: Create truck 73 ms in Map, 69 ms in Split, 39 ms in 3D (before: no response).
+
 ## 2026-12-17 (night): project renamed, VIN suggestions as you type, select and copy cars
 
 - The project is now called **Digital Twin of RNAIPL OBL Yard** (page title, header, 3D view, API, `run.py`, README).
