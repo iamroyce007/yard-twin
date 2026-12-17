@@ -25,6 +25,10 @@ class YardState:
         self.slot_mv = np.full(S, -1, np.int64)           # model-variant code of occupant / reservation
         self.slot_mvc = np.full(S, -1, np.int64)          # model-variant-colour code
         self.usable = yard.reachable.copy()
+        self.base_usable = yard.reachable.copy()          # usable before runtime closures (ops overlay)
+        self.slot_cat = np.full(S, "", dtype="<U16")      # slot category ("" = general); ops/parking sets it
+        self.v_cat: dict[int, str] = {}                   # vehicle category (only slots of that category, or general)
+        self.preferred: dict[int, int] = {}               # vidx -> slot to move back to when it becomes usable
         self.slot_type = yard.slot_type
         self.unverified = yard.slot_status_conf == "unverified"
         d = yard.dist_to_obl_m.copy()
