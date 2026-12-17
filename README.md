@@ -8,6 +8,9 @@ A digital twin of the finished-vehicle yard at Sennakuppam, SIPCOT Oragadam (see
 - live tracking from mock sensors
 - a 2D map and a 3D view
 - capacity prediction
+- yard operations and a GIS editor: closures with automatic reallocation, lane rules and diversions,
+  a VIN ledger, manual moves, affinity loading, drivers, truck breakdown fallback, roles and audit
+  ([docs/OPS.md](docs/OPS.md); status against the MVP to-do list in [docs/MVP_CHECKLIST.md](docs/MVP_CHECKLIST.md))
 
 
 ## Demo
@@ -27,9 +30,10 @@ python run.py --build      # builds what is missing, then starts everything
 
 - Live twin (2D map, KPIs, trucks, alerts, VIN search, what-if): http://127.0.0.1:8020
 - 3D view: http://127.0.0.1:8020/3d
+- Operations console and GIS editor: http://127.0.0.1:8020/ops
 - Annotation editor: http://127.0.0.1:8010
 
-`make run` does the same; Windows needs no make. `python -m pytest` runs the 50 tests.
+`make run` does the same; Windows needs no make. `python -m pytest` runs the 139 tests.
 
 ## Results (synthetic demand, 30 days; details in reports/)
 

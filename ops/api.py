@@ -922,7 +922,10 @@ def driver_schedule(request: Request, body: dict = Body(...)):
     lv, ctx = _ctx()
     jobs = body.get("jobs") or []
     pool = body.get("pool", "outbound")
-    n = len(ctx.roster.available(pool))
+    if pool not in ("inbound", "outbound"):
+        raise HTTPException(400, "pool must be inbound or outbound")
+    with lv.lock:
+        n = ctx.roster.capacity()[pool]["free"]
     ws = waves(jobs, n)
     return dict(drivers_available=n, jobs=len(jobs), waves=ws, shortage=n < len(jobs),
                 max_simultaneous_moves=min(n, len(jobs)))
@@ -1029,7 +1032,8 @@ def layout_save(request: Request, body: dict = Body(...)):
     d = LAY.diff(LAY.load(), fc)
     stamp = LAY.save(fc, body.get("label") or "")
     _, ctx = _ctx()
-    ctx.audit.record(ident.user, ident.role, "layout.save", stamp, diff=d, label=body.get("label"))
+    ctx.audit.record(ident.user, ident.role, "layout.save", stamp, diff=d, label=body.get("label"),
+                     override_errors=val["errors"] if not val["ok"] else 0)
     return dict(saved=True, previous=stamp, diff=d, validation=dict(ok=val["ok"], errors=val["errors"], warnings=val["warnings"]),
                 published=False, note="POST /ops/layout/publish rebuilds the twin with this layout")
 

@@ -505,7 +505,9 @@ async function edSave() {
   const v = await edValidate();
   const label = prompt(`Save the draft as the plant layout (${v.errors} errors, ${v.warnings} warnings). Describe the change:`, editor.undo.map((c) => c.label).slice(-3).join(", "));
   if (label === null) return;
-  const d = await PUT("/ops/layout", { fc: edPayload(), label });
+  const allow = v.errors > 0 && confirm(`The draft has ${v.errors} blocking errors. Save anyway (manual override, audited)?`);
+  if (v.errors > 0 && !allow) return;
+  const d = await PUT("/ops/layout", { fc: edPayload(), label, allow_errors: allow });
   edSetDirty(false); editor.undo = [];
   put("#edOut", `<div class="card ok">Saved. Added ${esc(JSON.stringify(d.diff.added))}, removed ${esc(JSON.stringify(d.diff.removed))}, changed ${esc(JSON.stringify(d.diff.changed))}. Publish to rebuild the twin.</div>`);
 }
