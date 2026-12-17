@@ -1,7 +1,35 @@
 # Changelog
 
 
-## 2026-12-17 (later): fixes from testing with `python run.py`, simpler and bigger page
+## 2026-12-17 (evening): no more 500 errors after a fresh clone, pen drawing for closures and road rules
+
+- **The 500 errors on a fresh clone**: `requirements.txt` was missing `simpy`, `ortools`, `python-multipart` and `trimesh`.
+  Without `ortools` every truck and car action failed with "500 Internal Server Error". Fixed four ways:
+  - the requirements are complete (torch and ultralytics moved to `requirements-detect.txt`, they are only for Phase 1);
+  - `python run.py` checks the packages first and installs what is missing;
+  - the driver planner falls back to a simple balance if OR-Tools cannot be loaded;
+  - any unexpected error now says what failed and where (file and line) on the page, and the full trace goes to
+    `data/logs/errors.log`.
+- **One error no longer breaks everything**: a truck edit that failed half-way left a car without a load position, and the
+  simulation thread then crashed on it and stopped for good. Truck edits now undo themselves on error, and a failing step
+  in the simulation is logged and skipped.
+- **Live mode clock**: with nothing scheduled (live mode) the simulation loop ended and the clock stopped; switching back
+  to the demo did not restart it. The clock now always runs; back to demo restarts at the demo speed.
+- **Pen** (Closures tab, and two buttons on the map): circle an area or draw along a road by hand (mouse, finger or
+  stylus), then decide:
+  - area: construction zone, close the parking only, close the roads only, cars only, trucks only, slow zone 10 km/h;
+  - road: close, one-way in the direction you drew, two-way, cars only, trucks only, emergency only, slow 10 km/h;
+  - for 1 hour, 4 hours, 8 hours, a day, a week or permanently, with a reason;
+  - the impact appears at once (slots closed, cars to move, roads changed, slots cut off, detours, network check), with
+    a red warning and "Apply anyway" when cars would be stuck. Apply: parking, routes, trucks and the simulation follow.
+  Time-limited road rules are closures with rules only (`target: rules`), listed and reopened like any closure.
+  API: `POST /ops/pen/resolve`. The precise polygon, slot and lane tools are still there under "Precise tools".
+- Checked from a clean environment built only from `requirements.txt`: 77 end-to-end checks
+  (`tools/audit_live.py`) and the browser flows (trucks, cars, pen, all tabs), with no errors. 151 tests.
+
+
+## 2026-12-17 (later)
+: fixes from testing with `python run.py`, simpler and bigger page
 
 - **The simulator and the page now share one twin.** `python run.py` starts `python -m api.main`, which loaded the server
   code twice: the simulator ran in one copy, while the dashboard, trucks and every control talked to a second copy that

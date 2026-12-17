@@ -28,7 +28,7 @@ The design is described in [OPS.md](OPS.md); the console is at `/ops`.
 | Construction zones and closures | **Done** | Polygon, slot or lane closures with a kind (construction, maintenance, event, hazard, reserved…). |
 | Auto reallocation | **Done** | Cars in a newly closed slot move to their next-best slot at once (`ops.auto_reallocate`). Cars that cannot be driven out are reported as stranded. |
 | Next-best slot recommendations | **Done** | `/ops/recommend`; proposed slot per car in the closure preview. |
-| Easy annotation | **Done** | Draw a zone, click or box-select slots, or click a lane. Preview, then apply. |
+| Easy annotation | **Done** | Pen: circle an area or draw along a road by hand, then choose what it means (closure, parking only, roads only, one-way as drawn, cars / trucks / emergency only, slow), how long, see the impact, apply. Precise tools (polygon, slots, lane) remain. |
 
 ### Routes
 
@@ -210,4 +210,5 @@ The design is described in [OPS.md](OPS.md); the console is at `/ops`.
 | All manual modifications in the sidebar | **Done** | every control from the old console, loading page and 2D page lives in the sidebar, now 7 big tabs |
 | Runs correctly when started with `python run.py` | **Done** | one twin shared by the simulator and the page (fixed; `test_started_like_run_py_is_one_live_twin`) |
 | Simple to use: big Start/Pause, speed buttons, 3-step truck builder, Pick on map stays on | **Done** | header, Trucks tab |
+| Fresh clone works with no 500 errors (complete requirements, run.py installs what is missing, readable errors) | **Done** | `requirements.txt`, `run.py`, `data/logs/errors.log` |
 | Whole list checked end to end on a running server | **Done** | `python tools/audit_live.py`: 77 checks, all pass |

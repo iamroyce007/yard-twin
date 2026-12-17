@@ -395,6 +395,58 @@ def overlay_op(op: str, request: Request):
 
 
 # ============================================================================ routing
+@router.post("/pen/resolve")
+def pen_resolve(request: Request, body: dict = Body(...)):
+    """What a pen stroke on the map covers. body: geometry = GeoJSON Polygon (a circled area) or LineString (drawn
+    along roads), lon/lat; width_m = how wide a drawn line reaches (default 8 m).
+    Returns the slots inside (with cars), the lanes touched and, for a line, the direction it was drawn along each
+    lane (forward = the lane's digitised direction), so a one-way rule can follow the pen."""
+    require(request, "view")
+    from shapely.geometry import Point, shape
+    from twin.geo import geom_to_utm
+    from .network import _lane_geoms
+    lv, ctx = _ctx()
+    try:
+        g = geom_to_utm(shape(body["geometry"]))
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(400, f"geometry: {e}")
+    y, st = ctx.yard, ctx.st
+    line = g.geom_type == "LineString"
+    if line:
+        if g.length < 3:
+            raise HTTPException(400, "the stroke is too short: draw at least a few metres")
+        area = g.buffer(float(body.get("width_m") or 8), cap_style=2)
+    else:
+        area = g if g.is_valid else g.buffer(0)
+        if area.is_empty or area.area < 4:
+            raise HTTPException(400, "the circled area is too small")
+    from shapely import contains_xy
+    inside = np.where(contains_xy(area, y.slot_xy[:, 0], y.slot_xy[:, 1]))[0] if not line else np.array([], int)
+    slot_ids = [y.slot_ids[i] for i in inside]
+    occupied = [st.vin[int(st.slot_occ[i])] for i in inside if st.slot_occ[i] >= 0]
+    lanes = ctx.net.lanes_in(area)
+    dirs = {}
+    if line and lanes:
+        geoms = _lane_geoms()
+        pts = [Point(c) for c in g.coords]
+        for lid in lanes:
+            lg = geoms.get(lid)
+            if not lg:
+                continue
+            near = [p for p in pts if min(x.distance(p) for x in lg) <= 12]
+            if len(near) < 2:
+                continue
+            lane = min(lg, key=lambda x: x.distance(near[len(near) // 2]))
+            a, b = lane.project(near[0]), lane.project(near[-1])
+            if abs(b - a) >= 2:
+                dirs[lid] = "forward" if b > a else "reverse"
+    rules = ctx.overlay.doc.get("lane_rules", {})
+    return dict(kind="line" if line else "area", slot_ids=slot_ids, n_slots=len(slot_ids), cars=occupied[:500],
+                n_cars=len(occupied), lane_ids=lanes, n_lanes=len(lanes), lane_dirs=dirs,
+                lane_rules={k: rules[k] for k in lanes if k in rules},
+                size_m=round(g.length if line else area.area, 1), geometry=mapping(geom_to_ll(area)) if not line else None)
+
+
 @router.get("/route")
 def route(request: Request, from_: str = Query(..., alias="from"), to: str = Query(...), cls: str = "car",
           ignore_rules: bool = False, via: str = ""):

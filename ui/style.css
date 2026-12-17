@@ -185,6 +185,23 @@ details.more { margin-top: 10px; } details.more > summary { cursor: pointer; col
 h4.adv { margin-top: 26px; border-top: 1px solid var(--line); padding-top: 14px; }
 #mapBanner { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 900; display: flex; gap: 14px; align-items: center; background: #0c1015f2; border: 1px solid var(--acc); border-radius: 12px; padding: 8px 10px 8px 16px; font-size: 14px; box-shadow: 0 10px 30px #0008; }
 #mapBanner[hidden] { display: none; }
+#penBar { position: absolute; left: 10px; top: 86px; z-index: 850; display: flex; flex-direction: column; gap: 6px; }
+#penBar button { flex-direction: column; gap: 0; width: 66px; min-height: 58px; font-size: 20px; background: #0c1015ee; backdrop-filter: blur(6px); justify-content: center; padding: 6px 2px; }
+#penBar button span { font-size: 10.5px; font-weight: 600; color: var(--muted); } #penBar button.on { background: #3b1414; border-color: #ff5d5d; color: #ff9a9a; } #penBar button.on span { color: #ffb4b4; }
+main.v-3d #penBar { display: none; }
+.pen-on, .pen-on .leaflet-interactive { cursor: crosshair !important; } .pen-on { touch-action: none; }
+.penintro .row { margin-top: 10px; } .penintro .row button { flex: 1; }
+.pencard { border-color: #ff5d5d; box-shadow: 0 0 0 3px #ff5d5d1a; } .penhead { display: flex; flex-direction: column; gap: 2px; } .penhead b { font-size: 16px; }
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.choice { justify-content: flex-start; text-align: left; white-space: normal; gap: 10px; padding: 9px 10px; min-height: 54px; align-items: center; }
+.choice .ic { font-size: 20px; width: 26px; text-align: center; } .choice small { display: block; color: var(--muted); font-size: 11.5px; font-weight: 400; line-height: 1.3; }
+.choice.on { border-color: var(--acc); background: #12273b; box-shadow: 0 0 0 2px #3ea6ff33; }
+.durs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; } .durs button.on { border-color: var(--acc); color: var(--acc); background: #12273b; font-weight: 600; }
+.imps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px; }
+.imp { background: #0b0f14; border: 1px solid var(--line); border-radius: 9px; padding: 8px; text-align: center; } .imp b { display: block; font-size: 24px; } .imp span { font-size: 11px; color: var(--muted); }
+.imp.bad b { color: var(--crit); } .imp.warn b { color: var(--warn); }
+.penwarn { background: #3b1414; border: 1px solid #6b2a2f; color: #ffb4b4; border-radius: 9px; padding: 8px 10px; margin-bottom: 8px; font-weight: 600; }
+.penarrow { color: #ffd166; font-size: 22px; line-height: 22px; text-shadow: 0 0 3px #000; }
 .leaflet-tooltip.baylbl { background: #ff7f0e; color: #1a0d00; border: 0; font-weight: 700; padding: 1px 6px; font-size: 11px; box-shadow: none; } .leaflet-tooltip.baylbl::before { display: none; }
 
 /* plan board (bottom of the stage) */

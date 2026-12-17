@@ -237,8 +237,10 @@ async function pollStatus() {
 }
 
 // ============================================================================ map clicks
+const penBusy = () => typeof PEN !== "undefined" && (PEN.mode || Date.now() - (PEN.lastUp || 0) < 500);
 async function onSlotClick(i, e) {
   L.DomEvent.stop(e);
+  if (penBusy()) return;
   const id = S.ids[i];
   if (mode === "pickSlots") { S.sel.has(id) ? S.sel.delete(id) : S.sel.add(id); restyle(i); updatePending(); return; }
   if (mode === "pickSlotFor" && pickCallback) { const cb = pickCallback; setMode(null); cb(id); return; }
@@ -260,6 +262,7 @@ async function onSlotClick(i, e) {
   el.querySelector('[data-act="sel"]').addEventListener("click", () => { map.closePopup(); showTab("closures"); setMode("pickSlots"); S.sel.add(id); restyle(i); updatePending(); });
 }
 function onLaneClick(lid) {
+  if (penBusy()) return;
   if (editor.on || mode === "pickSlots" || mode === "pickSlotFor" || mode === "drawZone") return;
   if (mode === "pickLane") { pending = { lane_ids: [lid] }; setMode(null); highlightLane(lid); openClosureForm(); return; }
   showTab("lanes"); selectLane(lid);
@@ -288,7 +291,7 @@ function updatePending() {
   if (mode === "pickSlots") { pending = { slot_ids: [...S.sel] }; openClosureForm(); }
 }
 function openClosureForm() {
-  $("#closureForm").hidden = false;
+  $("#closureForm").hidden = false; const dd = $("#closureForm").closest("details"); if (dd) dd.open = true;
   const p = pending || {};
   $("#closureTarget").textContent = p.geometry ? "Area (drawn polygon)" : p.lane_ids ? `Lane ${p.lane_ids.join(", ")}` : `${(p.slot_ids || []).length} slot(s): ${(p.slot_ids || []).slice(0, 6).join(", ")}${(p.slot_ids || []).length > 6 ? "…" : ""}`;
   if (!$("#cEnd").value && clock) { const d = new Date(clock + "Z"); d.setUTCHours(d.getUTCHours() + 4); $("#cEnd").value = d.toISOString().slice(0, 16); }
@@ -338,7 +341,7 @@ function renderClosures(ov) {
   const list = ov.closures.slice().reverse();
   $("#closureCount").textContent = `(${list.filter((c) => c.status === "active").length} active)`;
   const t = table([["Id", (c) => `<b>${esc(c.id)}</b>`], ["Status", (c) => `<span class="st-${c.status}">${c.status}</span>`],
-    ["What", (c) => `${esc(c.kind)} · ${c.target === "area" ? "area" : c.target === "lanes" ? "lane " + esc(c.lane_ids.join(",")) : c.slot_ids.length + " slots"}${c.reason ? "<br><span class=muted>" + esc(c.reason) + "</span>" : ""}`],
+    ["What", (c) => `${esc(c.kind)} · ${c.target === "area" ? "area" : c.target === "rules" ? `rules on ${Object.keys(c.diversion || {}).length} roads: ${esc([...new Set(Object.values(c.diversion || {}).flatMap((r) => [r.access, r.direction, r.speed_kmh && r.speed_kmh + " km/h"]).filter(Boolean))].join(", "))}` : c.target === "lanes" ? "lane " + esc(c.lane_ids.join(",")) : c.slot_ids.length + " slots"}${c.reason ? "<br><span class=muted>" + esc(c.reason) + "</span>" : ""}`],
     ["Window", (c) => `${c.mode === "permanent" ? "permanent" : (c.start ? esc(c.start.slice(5, 16).replace("T", " ")) : "now") + " → " + esc((c.end || "").slice(5, 16).replace("T", " "))}`],
     ["", (c) => (c.status === "active" || c.status === "scheduled" ? `<button data-op="reopen" data-id="${c.id}">Reopen</button><button data-op="extend" data-id="${c.id}">+1 h</button>` : "") + `<button data-op="del" data-id="${c.id}">✕</button>`]],
   list, (c) => zoomToClosure(c));
@@ -1062,6 +1065,7 @@ async function listDefects() {
   const bays = yardStatic.features.filter((f) => f.properties.kind === "obl_bay").map((f) => f.properties.bay_id).sort();
   $$("select.bays").forEach((s) => { s.innerHTML = (s.id === "affBay" ? "" : s.options[0].outerHTML) + bays.map((b) => `<option>${b}</option>`).join(""); });
   loadCatalog().then(() => B.init(bays));
+  PEN.init();
   pollStatus(); setInterval(pollStatus, 2000);
   pollDash(); setInterval(pollDash, 2000);
   setInterval(() => { if (accOpen("trucks")) renderTrucks(); }, 4000);

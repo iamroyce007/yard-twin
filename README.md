@@ -24,9 +24,12 @@ Re-record with `python tools/demo/record_demo.py` while the API runs on port 802
 ## Run
 
 ```bash
-python -m pip install -r requirements.txt     # Python 3.11
+python -m pip install -r requirements.txt     # Python 3.11 to 3.13 (run.py also installs anything missing)
 python run.py --build      # builds what is missing, then starts everything
 ```
+
+`requirements-detect.txt` (torch, ultralytics) is only for re-running the Phase 1 slot detection; the twin does not need it.
+If anything fails, the page shows the reason and the file and line, and the full trace is in `data/logs/errors.log`.
 
 **One server, one page: http://127.0.0.1:8020**
 

@@ -52,6 +52,10 @@
       <div class="ctl3d"><div class="seg" id="look3d"><button data-look="clean" class="on">Clean</button><button data-look="photo">Photo</button></div>
         <div class="seg" id="cam3d"><button data-cam="orbit" class="on">Orbit</button><button data-cam="top">Top</button><button data-cam="chase">Chase</button><button data-cam="fsd">FSD</button></div>
         <button id="home3d" title="Whole plant">⌂</button></div></div>
+    <div id="penBar" role="toolbar" aria-label="Pen">
+      <button data-pen="area" title="Circle an area with the pen: construction zone, close parking or roads, cars / trucks only">✎<span>Circle area</span></button>
+      <button data-pen="line" title="Draw along roads with the pen: close, one-way as drawn, cars / trucks only, slow">〰<span>Draw on road</span></button>
+    </div>
     <div id="mapBanner" hidden><span id="mapBannerText"></span><button id="mapBannerDone" class="primary">Done</button></div>
     <div id="mapLegend" class="legend">
       <span><i style="background:#3f6fb5"></i>occupied</span><span><i style="background:#f3c766"></i>reserved</span><span><i style="background:#c9e7c6"></i>free</span>
@@ -195,6 +199,13 @@
     <details class="acc" id="acc-closures">
       <summary><span class="ic">⛔</span>Closures &amp; capacity<span class="badge" id="bClosures"></span></summary>
       <div class="body">
+        <div class="penintro card hero">
+          <b>Draw with the pen, then decide</b>
+          <div class="sub">Circle an area or draw along a road on the map (mouse, finger or stylus). Then choose what it means, for how long, see the impact, and apply. Routes, parking and the simulation follow at once.</div>
+          <div class="row"><button data-pen="area" class="primary big">✎ Circle an area</button><button data-pen="line" class="big">〰 Draw along a road</button></div>
+        </div>
+        <div id="penCard" class="card pencard" hidden></div>
+        <details class="more"><summary>Precise tools: polygon, pick slots, pick a lane, dates, diversions</summary>
         <div class="row wrap">
           <button id="drawZone" class="primary" title="Draw a polygon: construction or restricted zone">▱ Draw zone</button>
           <button id="pickSlots" title="Click slots on the map (shift-drag to box-select)">☐ Select slots</button>
@@ -216,6 +227,7 @@
           <div class="row"><button id="cPreview">Preview impact</button><button id="cApply" class="primary">Apply closure</button><button id="cCancel">Cancel</button></div>
           <div id="previewOut"></div>
         </div>
+        </details>
         <h4>Closures <span class="muted" id="closureCount"></span></h4>
         <div id="closureList"></div>
         <h4>Parking lot capacity</h4>
@@ -347,5 +359,6 @@
 <script src="/ops/vendor/leaflet-geoman.min.js"></script>
 <script src="/ui/app.js"></script>
 <script src="/ui/board.js"></script>
+<script src="/ui/pen.js"></script>
 </body>
 </html>

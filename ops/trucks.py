@@ -20,6 +20,8 @@ Cars added to a truck while it is loading (a transfer) are fetched in the same l
 """
 from __future__ import annotations
 
+import contextlib
+import copy
 import uuid
 
 import numpy as np
@@ -239,10 +241,11 @@ class TruckBoard:
                 raise ValueError("no loadable car" + (f" of model {model}" if model else "") + " for this truck")
             vin, aff = sug[0]["vin"], sug[0]["affinity"]
             v = st.vidx[vin]
-        st.v_reserved_for[v] = tid
-        t["cars"].append(dict(vin=vin, slot_id=ctx.yard.slot_ids[int(st.v_slot[v])], added_by=user, affinity=aff,
-                              how="manual" if aff is None else "suggested"))
-        self._replan(t)
+        with self._undo_on_error(t):
+            st.v_reserved_for[v] = tid
+            t["cars"].append(dict(vin=vin, slot_id=ctx.yard.slot_ids[int(st.v_slot[v])], added_by=user, affinity=aff,
+                                  how="manual" if aff is None else "suggested"))
+            self._replan(t)
         self._log(t, f"{vin} added by {user}")
         ctx.audit.record(user, "-", "truck.add_car", tid, vin=vin)
         return self.public(t)
@@ -254,11 +257,12 @@ class TruckBoard:
         vin = vin.strip().upper()
         if not any(c["vin"] == vin for c in t["cars"]):
             raise KeyError(f"{vin} is not on {tid}")
-        t["cars"] = [c for c in t["cars"] if c["vin"] != vin]
-        v = st.vidx.get(vin)
-        if v is not None and st.v_reserved_for.get(v) == tid:
-            st.v_reserved_for.pop(v, None)
-        self._replan(t)
+        with self._undo_on_error(t):
+            t["cars"] = [c for c in t["cars"] if c["vin"] != vin]
+            v = st.vidx.get(vin)
+            if v is not None and st.v_reserved_for.get(v) == tid:
+                st.v_reserved_for.pop(v, None)
+            self._replan(t)
         self._log(t, f"{vin} removed by {user}")
         ctx.audit.record(user, "-", "truck.remove_car", tid, vin=vin)
         return self.public(t)
@@ -267,6 +271,12 @@ class TruckBoard:
         """Change capacity, bay, ETA, carrier, dealer or notes of a truck that has not arrived."""
         t = self.get(tid)
         self._editable(t)
+        with self._undo_on_error(t):
+            self._update(t, patch)
+        self.ctx.audit.record(user, "-", "truck.update", tid, **{k: v for k, v in patch.items() if v is not None})
+        return self.public(t)
+
+    def _update(self, t, patch: dict):
         if patch.get("capacity") is not None:
             cap = int(patch["capacity"])
             lo = max(1, len(t["cars"]))
@@ -281,8 +291,21 @@ class TruckBoard:
             if patch.get(k) is not None:
                 t[k] = str(patch[k])[:19] if k == "eta" else str(patch[k])
         self._replan(t)
-        self.ctx.audit.record(user, "-", "truck.update", tid, **{k: v for k, v in patch.items() if v is not None})
-        return self.public(t)
+
+    @contextlib.contextmanager
+    def _undo_on_error(self, t):
+        """A change that fails half-way (e.g. the planner) leaves the truck and the promised cars exactly as before."""
+        st = self.ctx.st
+        saved = copy.deepcopy({k: v for k, v in t.items() if k != "_ev"})
+        promised = {v: x for v, x in st.v_reserved_for.items() if x == t["truck_id"]}
+        try:
+            yield
+        except Exception:
+            for v in [v for v, x in st.v_reserved_for.items() if x == t["truck_id"]]:
+                st.v_reserved_for.pop(v, None)
+            st.v_reserved_for.update(promised)
+            t.update(saved)
+            raise
 
     def _replan(self, t):
         """Deck plan, bay (the quickest for these cars unless the user fixed it), driver schedule, predicted TAT."""

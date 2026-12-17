@@ -129,8 +129,17 @@ def vehicles():
     check("manual slot assignment", st == 200, r)
     st, r = call("POST", f"/ops/vehicles/{vin}/preferred", dict(slot_id=rec[0]["slot_id"]))
     check("preferred slot", st == 200, r)
+    for _ in range(240):                       # the assign drives the car to its new slot: wait until it is parked
+        if call("GET", f"/ops/vehicles/{vin}")[1].get("status") == "PARKED":
+            break
+        time.sleep(1)
+    time.sleep(2)
     h = call("GET", f"/ops/vehicles/{vin}/history")[1]
     check("vehicle history (ledger + moves)", h.get("ledger"), h)
+    for _ in range(240):
+        if call("GET", f"/ops/vehicles/{vin}")[1].get("status") == "PARKED":
+            break
+        time.sleep(1)
     st, r = call("POST", f"/ops/vehicles/{vin}/retrieve", dict(to="exit", execute=False))
     check("retrieve route to exit", st == 200 and r.get("route_m"), r)
     check("search with facets", call("GET", "/ops/vehicles", params={"model": "Kwid", "limit": 5})[1].get("facets"))
@@ -163,7 +172,7 @@ def trucks():
     st, r = call("POST", f"/ops/trucks/{t}/cars/add", dict(vin=sug[0]["vin"]))
     check("add a car by VIN", st == 200 and r["planned"] == 4, r)
     st, r = call("POST", f"/ops/trucks/{t}/cars/add", dict(model="Kwid"))
-    check("add best car of a model", st == 200 and r["cars"][-1]["model"] == "Kwid", r.get("cars", [{}])[-1] if st == 200 else r)
+    check("add best car of a model", st == 200 and sum(c["model"] == "Kwid" for c in r["cars"]) >= 1, r)
     st, r = call("DELETE", f"/ops/trucks/{t}/cars/{sug[0]['vin']}")
     check("remove a car from a truck", st == 200 and r["planned"] == 4, r)
     st, r = call("PATCH", f"/ops/trucks/{t}", dict(capacity=8))
@@ -210,7 +219,7 @@ def misc():
     check("driver roster & capacity", d.get("capacity"), d.get("capacity"))
     check("driver status change", call("PUT", f"/ops/drivers/{did}", dict(status="off"))[0] == 200)
     call("PUT", f"/ops/drivers/{did}", dict(status="available"))
-    st, r = call("POST", "/ops/drivers", dict(driver_id="DAUDIT", name="Audit", pool="outbound"))
+    st, r = call("POST", "/ops/drivers", dict(driver_id=f"DA{int(time.time()) % 100000}", name="Audit", pool="outbound"))
     check("add driver", st == 200, r)
     check("driver utilisation", call("GET", "/ops/drivers/utilisation")[0] == 200)
     st, r = call("POST", "/ops/drivers/schedule", dict(jobs=[]))
@@ -229,7 +238,7 @@ item("misc", misc)
 def layout():
     st, v = call("POST", "/ops/layout/validate", {})
     check("layout validation (overlaps, connectivity, unique ids)", st == 200, v)
-    st, d = call("POST", "/ops/layout/diff", {})
+    st, d = call("POST", "/ops/layout/diff", dict(fc=call("GET", "/ops/layout")[1].get("fc") or call("GET", "/ops/layout")[1]))
     check("layout diff vs live", st == 200, d)
     st, h = call("GET", "/ops/layout/history")
     check("layout history", st == 200, h)

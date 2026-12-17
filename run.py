@@ -43,13 +43,41 @@ def build(force: bool = False):
         step("recon.world")
 
 
+# import name -> pip package (requirements.txt pins the versions)
+NEEDED = dict(numpy="numpy", scipy="scipy", yaml="pyyaml", PIL="pillow", matplotlib="matplotlib", pyproj="pyproj",
+              shapely="shapely", rasterio="rasterio", networkx="networkx", fastapi="fastapi", uvicorn="uvicorn",
+              multipart="python-multipart", simpy="simpy", ortools="ortools", trimesh="trimesh")
+
+
+def check_packages(install: bool = True):
+    """A missing package used to surface as "500 Internal Server Error" on the first truck or car action.
+    Check them all before starting, and install what is missing (python -m pip install -r requirements.txt)."""
+    import importlib.util
+    missing = sorted({pkg for mod, pkg in NEEDED.items() if importlib.util.find_spec(mod) is None})
+    if not missing:
+        return
+    print(f"[run] missing Python packages: {', '.join(missing)}", flush=True)
+    if not install:
+        sys.exit(f"[run] install them first:  {PY} -m pip install -r requirements.txt")
+    print(f"[run] installing them:  {PY} -m pip install -r requirements.txt", flush=True)
+    r = subprocess.run([PY, "-m", "pip", "install", "-r", str(ROOT / "requirements.txt")], cwd=ROOT)
+    if r.returncode != 0:                      # pinned versions unavailable for this Python: take the latest ones
+        r = subprocess.run([PY, "-m", "pip", "install", *missing], cwd=ROOT)
+    importlib.invalidate_caches()
+    still = [pkg for mod, pkg in NEEDED.items() if importlib.util.find_spec(mod) is None]
+    if still:
+        sys.exit(f"[run] could not install: {', '.join(still)}. Run:  {PY} -m pip install {' '.join(still)}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--build", action="store_true", help="build missing artefacts first")
     ap.add_argument("--rebuild", action="store_true", help="rebuild everything first")
     ap.add_argument("--annotator", action="store_true", help="also start the annotation editor on :8010")
     ap.add_argument("--no-annotator", action="store_true", help=argparse.SUPPRESS)   # old flag: now the default
+    ap.add_argument("--no-install", action="store_true", help="do not install missing packages, only report them")
     a = ap.parse_args()
+    check_packages(install=not a.no_install)
     if not (ROOT / "data" / "yard_annotations.geojson").exists():
         sys.exit("data/yard_annotations.geojson missing: run `python -m site_survey.discover` (Phase 1) first")
     if a.build or a.rebuild:

@@ -143,3 +143,76 @@ def test_started_like_run_py_is_one_live_twin():
 def test_layout_diff_needs_a_layout(client):
     r = client.post("/ops/layout/diff", headers={"X-Role": "viewer"}, json={})
     assert r.status_code == 400
+
+
+def test_pen_area_and_line(client):
+    """Pen: a circled area resolves to the slots and lanes inside; a line drawn along a lane gives its direction;
+    a rules-only closure (one-way as drawn, trucks only…) is accepted, previewed and applied."""
+    from api import main
+    lv = main.live()
+    y = lv.yard
+    i = 3000
+    lon, lat = y.slot_ll[i]
+    d = 0.0004
+    ring = [[lon - d, lat - d], [lon + d, lat - d], [lon + d, lat + d], [lon - d, lat + d], [lon - d, lat - d]]
+    r = client.post("/ops/pen/resolve", headers=VIEWER, json={"geometry": {"type": "Polygon", "coordinates": [ring]}}).json()
+    assert r["kind"] == "area" and y.slot_ids[i] in r["slot_ids"] and r["n_lanes"] >= 1
+    lane = next(f for f in json.loads((main.DATA / "yard_annotations.geojson").read_text())["features"]
+                if f["properties"].get("kind") == "lane" and len(f["geometry"]["coordinates"]) >= 3)
+    coords = lane["geometry"]["coordinates"]
+    r = client.post("/ops/pen/resolve", headers=VIEWER, json={"geometry": {"type": "LineString", "coordinates": coords}}).json()
+    lid = lane["properties"]["lane_id"]
+    assert r["kind"] == "line" and lid in r["lane_ids"] and r["lane_dirs"].get(lid) == "forward"
+    back = client.post("/ops/pen/resolve", headers=VIEWER, json={"geometry": {"type": "LineString", "coordinates": coords[::-1]}}).json()
+    assert back["lane_dirs"].get(lid) == "reverse"
+    spec = {"kind": "restricted", "mode": "permanent", "diversion": {lid: {"direction": "forward"}}}
+    p = client.post("/ops/closures/preview", headers=VIEWER, json=spec)
+    assert p.status_code == 200 and p.json()["closure"]["target"] == "rules"
+    c = client.post("/ops/closures", headers=PLANNER, json=spec).json()["closure"]
+    assert c["status"] == "active"
+    assert client.delete(f"/ops/closures/{c['id']}", headers=PLANNER).status_code == 200
+    assert client.post("/ops/pen/resolve", headers=VIEWER, json={"geometry": {"type": "LineString", "coordinates": coords[:1] * 2}}).status_code == 400
+
+
+def test_failed_truck_edit_changes_nothing(client, monkeypatch):
+    """A change that fails half-way (here: the planner) leaves the truck and the promised cars as they were."""
+    from api import main
+    tb = main.live().ops.trucks
+    t = client.post("/ops/trucks", headers=PLANNER, json={"capacity": 5}).json()
+    tid = t["truck_id"]
+    client.post(f"/ops/trucks/{tid}/cars/add", headers=PLANNER, json={})
+    before = client.get(f"/ops/trucks/{tid}").json()
+    promised = {v for v, x in main.live().sim.st.v_reserved_for.items() if x == tid}
+
+    def boom(*a, **k):
+        raise RuntimeError("planner down")
+    monkeypatch.setattr(tb, "_replan", boom)
+    r = TestClient(main.app, raise_server_exceptions=False).post(f"/ops/trucks/{tid}/cars/add", headers=PLANNER, json={})
+    assert r.status_code == 500 and "RuntimeError: planner down" in r.json()["detail"]
+    monkeypatch.undo()
+    after = client.get(f"/ops/trucks/{tid}").json()
+    assert [c["vin"] for c in after["cars"]] == [c["vin"] for c in before["cars"]] and all("load_seq" in c for c in after["cars"])
+    assert {v for v, x in main.live().sim.st.v_reserved_for.items() if x == tid} == promised
+    client.post(f"/ops/trucks/{tid}/cancel", headers=PLANNER)
+
+
+def test_planning_without_ortools(monkeypatch):
+    import builtins
+    from engines import routing
+    real = builtins.__import__
+
+    def no_ortools(name, *a, **k):
+        if name.startswith("ortools"):
+            raise ImportError("No module named 'ortools'")
+        return real(name, *a, **k)
+    monkeypatch.setattr(builtins, "__import__", no_ortools)
+    jobs = [routing.Job(i, f"V{i}", i, f"S{i}", 1, i, 10.0, 10.0, 50.0, 20.0 + i, 0, 60.0 + i) for i in range(6)]
+    routes = routing.solve_vrp(jobs, 3)
+    assert sorted(i for r in routes for i in r) == list(range(6)) and len(routes) == 3
+
+
+def test_requirements_cover_the_server_imports():
+    from pathlib import Path
+    req = (Path(__file__).resolve().parents[1] / "requirements.txt").read_text().lower()
+    for pkg in ("simpy", "ortools", "python-multipart", "fastapi", "uvicorn", "shapely", "networkx", "trimesh"):
+        assert pkg in req, pkg

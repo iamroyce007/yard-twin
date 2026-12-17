@@ -52,6 +52,34 @@ from twin.yard_model import load as load_yard
 
 app = FastAPI(title="yard-twin")
 app.add_middleware(GZipMiddleware, minimum_size=2000)
+ERROR_LOG = DATA / "logs" / "errors.log"
+
+
+def log_error(where: str, e: BaseException) -> str:
+    """Write the full traceback to data/logs/errors.log and the console; return a one-line reason for the user."""
+    import traceback
+    tb = traceback.extract_tb(e.__traceback__)
+    own = [f for f in tb if "site-packages" not in f.filename and "<frozen" not in f.filename]
+    at = own[-1] if own else (tb[-1] if tb else None)
+    loc = f" ({Path(at.filename).parent.name}/{Path(at.filename).name}:{at.lineno})" if at else ""
+    reason = f"{type(e).__name__}: {e}{loc}"
+    if isinstance(e, ModuleNotFoundError):
+        reason += f". Install it: python -m pip install {e.name}   (or: python -m pip install -r requirements.txt)"
+    try:
+        ERROR_LOG.parent.mkdir(parents=True, exist_ok=True)
+        with open(ERROR_LOG, "a", encoding="utf-8") as fh:
+            fh.write(f"\n=== {datetime.now().isoformat(timespec='seconds')} {where}\n{''.join(traceback.format_exception(e))}")
+    except OSError:
+        pass
+    print(f"[error] {where}: {reason}", flush=True)
+    return reason
+
+
+@app.exception_handler(Exception)
+async def _unexpected(request, e: Exception):
+    """No bare "500 Internal Server Error": the page shows what failed and where (full trace in data/logs/errors.log)."""
+    reason = log_error(f"{request.method} {request.url.path}", e)
+    return JSONResponse(status_code=500, content=dict(detail=f"{reason}  [full trace: data/logs/errors.log]"))
 from ops.api import router as ops_router  # noqa: E402
 app.include_router(ops_router)
 
@@ -169,6 +197,9 @@ class Live:
                     s.env.process(s.truck(r))
             s.env.process(s.snapshots())
             self.started = True
+        if getattr(self.sim, "_heartbeat_env", None) is not self.sim.env:   # the clock runs even with nothing scheduled
+            self.sim.env.process(_heartbeat(self.sim.env))                  # (live mode), so the loop never ends
+            self.sim._heartbeat_env = self.sim.env
         self.stop.clear()
         self.paused = False
         self.thread = threading.Thread(target=self._run, daemon=True)
@@ -187,7 +218,10 @@ class Live:
             n = 0
             with self.lock:
                 while env.peek() <= target and n < 20000:
-                    env.step()
+                    try:
+                        env.step()
+                    except Exception as e:  # noqa: BLE001  one failing process (a truck, a car) must not stop the twin
+                        log_error("simulation step", e)
                     n += 1
                 if env.peek() == float("inf"):
                     break
@@ -220,6 +254,11 @@ class Live:
             return
         for q in list(self.clients):
             self.loop.call_soon_threadsafe(_put, q, msg)
+
+
+def _heartbeat(env):
+    while True:
+        yield env.timeout(5.0)
 
 
 def _put(q: asyncio.Queue, msg):
