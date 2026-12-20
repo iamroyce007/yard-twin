@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-20: 3D is "choose and simulate" again
+
+- The 3D view's own controls (find a car, plan a route, Drive it, 6-car demo) were hidden inside the one-page app,
+  so 3D could only be watched. A **"▶ Simulate a drive" panel** now sits on the 3D view (also on `/3d/app`):
+  1. choose a car: click it in 3D, type any part of its VIN (suggestions, close matches), or 🎲 Any car;
+  2. choose where it drives: Bay B1, B2, B3 or the exit gate;
+  3. ▶ Simulate: plans the route, draws it, drives the car there and follows it with the camera (1×, 3×, 10×).
+  The result says the distance, the time at real speed and the top speed; route notes fold away.
+  Also: 🚗 6-car demo (cars giving way to each other), ■ Stop, ⌂ Whole yard, and Camera: Orbit, Follow, Top, Driver.
+- The page's duplicate 3D camera bar that covered the panel is gone (Clean / Photo moved to the top right).
+- Messages from the 3D view (for example "Choose a car first") now show in the page's message bar.
+
 ## 2026-12-18: "unable to create truck, frozen" fixed
 
 - **The page froze in Split and 3D view** on computers without fast 3D graphics: all ~6,400 parked cars were drawn

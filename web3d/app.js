@@ -746,7 +746,7 @@ function select(key, opt = {}) {
   if (r && opt.fly) flyTo(r);
   if (r && !opt.quiet && bc && key.length === 17) bc.postMessage({ type: "select", vin: key });
   if (!opt.quiet) post({ type: "select", vin: r ? key : null, model: r?.model, x: r?.x, y: r?.y });
-  renderSel();
+  renderSel(); SP.sync?.();
   if (!r && (view === "chase" || view === "fsd")) setView("orbit");
 }
 function flyTo(r) {
@@ -1090,6 +1090,109 @@ $("#rDemo").onclick = async () => {
   $("#rOut").innerHTML = `${d.trips.length} cars, slot → OBL bay, played at 4×. Waits from reservations: ${d.trips.map((t) => t.wait_s.toFixed(0) + " s").join(", ")}`;
   const r = fleet.rec.get("route:0"); if (r) { select("route:0"); flyTo(r); }
 };
+
+// ------------------------------------------------------------------ simple "choose and simulate" panel
+const SP = {
+  to: "bay:B1", rate: 3, sugg: [], hi: -1, timer: 0,
+  init() {
+    const $p = (s) => $("#simPanel " + s);
+    $("#spMin").onclick = () => { $("#simPanel").classList.toggle("min"); $("#spMin").textContent = $("#simPanel").classList.contains("min") ? "▸" : "▾"; };
+    $$("#spDest button").forEach((b) => b.onclick = () => { this.to = b.dataset.to; $$("#spDest button").forEach((x) => x.classList.toggle("on", x === b)); });
+    $$("#spSpeed button").forEach((b) => b.onclick = () => { this.rate = +b.dataset.r; tripRate = this.rate; $$("#spSpeed button").forEach((x) => x.classList.toggle("on", x === b)); });
+    $$("#spCam button").forEach((b) => b.onclick = () => {
+      if ((b.dataset.v === "chase" || b.dataset.v === "fsd") && !selKey) { toast("Choose a car first"); return; }
+      setView(b.dataset.v); });
+    $("#spRand").onclick = () => this.random();
+    $("#spGo").onclick = () => this.go();
+    $("#spDemo").onclick = () => this.demo();
+    $("#spStop").onclick = () => { stopTrips(); this.out(""); $("#spStop").disabled = true;
+      if (this.car && fleet.rec.get(this.car.vin)) select(this.car.vin, { fly: true }); else select(null); };
+    $("#spHome").onclick = () => { const [x0, y0, x1, y1] = extent; const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; setView("orbit");
+      camera.position.copy(V(cx - 250, cy - 420, 380)); controls.target.copy(V(cx, cy, 0)); };
+    const vin = $("#spVin");
+    vin.addEventListener("input", () => { clearTimeout(this.timer); this.timer = setTimeout(() => this.suggest(vin.value), 120); });
+    vin.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (!this.sugg.length) return;
+        this.hi = (this.hi + (e.key === "ArrowDown" ? 1 : -1) + this.sugg.length) % this.sugg.length; this.drawSugg(); }
+      else if (e.key === "Enter") { e.preventDefault(); const m = this.sugg[this.hi >= 0 ? this.hi : 0]; if (m) this.pick(m.vin); else this.pick(vin.value.trim().toUpperCase()); }
+      else if (e.key === "Escape") $("#spSugg").hidden = true;
+    });
+    vin.addEventListener("blur", () => setTimeout(() => ($("#spSugg").hidden = true), 200));
+    $("#spSugg").addEventListener("mousedown", (e) => { const d = e.target.closest("[data-vin]"); if (d) { e.preventDefault(); this.pick(d.dataset.vin); } });
+    // keep clicks on the panel away from the 3D (no camera drag, no car pick through the panel)
+    for (const ev of ["pointerdown", "pointerup", "wheel", "click", "dblclick"]) $("#simPanel").addEventListener(ev, (e) => e.stopPropagation());
+    this.sync();
+  },
+  async suggest(q) {
+    const t = q.replace(/[^A-Za-z0-9]/g, "");
+    if (t.length < 2) { this.sugg = []; $("#spSugg").hidden = true; return; }
+    let d; try { d = await j(`/ops/vin/suggest?q=${encodeURIComponent(t)}&limit=8&scope=yard`); } catch { return; }
+    this.sugg = d.matches.filter((m) => fleet.rec.get(m.vin)); this.hi = this.sugg.length ? 0 : -1; this.norm = d.norm; this.drawSugg();
+  },
+  drawSugg() {
+    const box = $("#spSugg");
+    if (!this.sugg.length) { box.innerHTML = `<div class="muted">No parked car matches. Try other digits, or click a car in 3D.</div>`; box.hidden = false; return; }
+    box.innerHTML = this.sugg.map((m, i) => {
+      const a = m.at ?? -1, b = a + (m.len || 0);
+      const v = a >= 0 ? `${esc(m.vin.slice(0, a))}<mark>${esc(m.vin.slice(a, b))}</mark>${esc(m.vin.slice(b))}` : esc(m.vin);
+      return `<div data-vin="${esc(m.vin)}" class="${i === this.hi ? "hi" : ""}"><span style="font-family:ui-monospace,monospace">${v}</span>${m.match === "close" ? ' <span class="muted">(close match)</span>' : ""}<br><span class="muted">${esc(m.model || "")} · ${esc(m.colour || "")} · ${esc(m.slot_id || "")}</span></div>`;
+    }).join("");
+    box.hidden = false;
+  },
+  pick(vin) {
+    $("#spSugg").hidden = true;
+    if (!fleet.rec.get(vin)) { toast(`${vin || "That VIN"} is not parked in the yard view`); return; }
+    $("#spVin").value = vin; select(vin, { fly: true });
+  },
+  random() {
+    const parked = [...fleet.rec.values()].filter((r) => r.key.length === 17 && r.info?.slot && !fleet.moving.has(r.key));
+    if (!parked.length) { toast("No parked cars loaded yet: wait a moment"); return; }
+    const r = parked[Math.floor(Math.random() * parked.length)]; $("#spVin").value = r.key; select(r.key, { fly: true });
+  },
+  // called whenever the selection changes (3D click, VIN, page)
+  car: null,
+  sync() {
+    const el = $("#spCar"); if (!el) return;
+    const r = selKey && fleet.rec.get(selKey);
+    if (r && selKey.length === 17) this.car = { vin: selKey, model: r.model, colour: r.colour, hex: r.hex, slot: r.info?.slot, status: r.info?.status };
+    else if (!selKey) this.car = this.car && trips.length ? this.car : null;
+    const c = this.car, ok = !!c?.slot, driving = selKey?.startsWith("route:") && trips.length;
+    if (c) el.innerHTML = `<span class="sw" style="background:${esc(c.hex || "#8b96a3")}"></span><b style="font-family:ui-monospace,monospace">${esc(c.vin)}</b>${driving ? ' <span class="small" style="color:var(--accent)">● driving</span>' : ""}<br>${esc(c.model || "")} · ${esc(c.colour || "")} · ${c.slot ? "slot " + esc(c.slot) : esc(c.status || "")}`;
+    else el.textContent = "No car chosen yet";
+    el.classList.toggle("ok", ok);
+    $("#spGo").disabled = !ok;
+    $("#spGo").textContent = driving ? "▶ Simulate again" : "▶ Simulate";
+    if (c && !ok) el.innerHTML += `<br><span class="small" style="color:var(--warn)">This car is moving: choose a parked car</span>`;
+    $$("#spCam button").forEach((b) => b.classList.toggle("on", b.dataset.v === (view === "chase" ? "chase" : view)));
+  },
+  out(html) { $("#spOut").innerHTML = html; },
+  async go() {
+    const r = this.car; if (!r?.slot) { toast("Choose a parked car first"); return; }
+    const vin = r.vin, btn = $("#spGo"); btn.disabled = true; btn.textContent = "Planning the route…"; this.out("");
+    try {
+      const q = new URLSearchParams({ from: `slot:${r.slot}`, to: this.to, model: r.model || "", one_way: "0" });
+      const d = await j("/route?" + q); lastRoute = d; showRoute(d);
+      const F = Object.fromEntries(d.fields.map((k, i) => [k, i])), vmax = Math.max(...d.samples.map((s) => Math.abs(s[F.v])));
+      startTrips([{ ...d, model: r.model, paint: r.colour }], this.rate);
+      select("route:0"); setView("chase"); $("#spStop").disabled = false;
+      const dest = $(`#spDest [data-to="${this.to}"]`).textContent;
+      this.out(`<b>${esc(vin.slice(-6))}</b> → ${esc(dest)}: <b>${d.length_m.toFixed(0)} m</b>, ${fmtS(d.duration_s)} at real speed, top ${(vmax * 3.6).toFixed(0)} km/h, ${d.cusps} reversing${d.cusps === 1 ? "" : "s"}`
+        + (d.flags.length ? `<details><summary class="flag">⚠ ${d.flags.length} note${d.flags.length > 1 ? "s" : ""} on this route</summary>${d.flags.map((x) => `<div class="small">${esc(x)}</div>`).join("")}</details>` : ""));
+    } catch (e) { this.out(`<span class="flag">Could not plan this drive: ${esc(e.message)}</span>`); }
+    finally { btn.disabled = false; this.sync(); }
+  },
+  async demo() {
+    const btn = $("#spDemo"); btn.disabled = true; this.out("Planning 6 drives that give way to each other…");
+    try {
+      const d = await j("/route/demo?n=6&seed=" + Math.floor(Math.random() * 1000));
+      G.route.clear(); routeData = null; d.trips.forEach((t) => G.route.add(ribbon(t, 0x3ea6ff)));
+      this.car = null; startTrips(d.trips, Math.max(this.rate, 4)); $("#spStop").disabled = false;
+      this.out(`6 cars drive from their slots to the bays. Waiting to give way: ${d.trips.map((t) => t.wait_s.toFixed(0) + " s").join(", ")}`);
+      const r = fleet.rec.get("route:0"); if (r) { select("route:0"); flyTo(r); }
+    } catch (e) { this.out(`<span class="flag">${esc(e.message)}</span>`); }
+    finally { btn.disabled = false; }
+  },
+};
 function fmtS(s) { return s >= 60 ? `${Math.floor(s / 60)} min ${Math.round(s % 60)} s` : `${s.toFixed(0)} s`; }
 function ribbon(d, colour) {
   const F = Object.fromEntries(d.fields.map((k, i) => [k, i])), S = d.samples, pos = [], idx = [], w = 0.6;
@@ -1123,7 +1226,7 @@ modelView.scene.add(new THREE.HemisphereLight(0xffffff, 0x334050, 1.4));
 { const l = new THREE.DirectionalLight(0xffffff, 2); l.position.set(4, 6, 3); modelView.scene.add(l);
   const gg = new THREE.GridHelper(12, 24, 0x1e252e, 0x161c23); modelView.scene.add(gg); }
 function setView(v) {
-  if ((v === "chase" || v === "fsd") && !(selKey && fleet.rec.get(selKey))) { toast("Select a car first (hover, click), or use Route planner → Drive it."); return; }
+  if ((v === "chase" || v === "fsd") && !(selKey && fleet.rec.get(selKey))) { toast("Choose a car first: click one in 3D, or use ▶ Simulate a drive"); return; }
   view = v;
   $$("#views button").forEach((b) => b.classList.toggle("on", b.dataset.view === v));
   $("#map2d").hidden = v !== "2d"; canvas.style.visibility = v === "2d" ? "hidden" : "visible";
@@ -1136,6 +1239,7 @@ function setView(v) {
   setFsd(v === "fsd");
   if (v === "model") showModel();
   if (v === "2d") { const r = selKey && fleet.rec.get(selKey); if (r) { map2d.cx = r.x; map2d.cy = r.y; } else { const t = controls.target; map2d.cx = t.x; map2d.cy = -t.z; } }
+  SP.sync?.();
 }
 $$("#views button").forEach((b) => (b.onclick = () => setView(b.dataset.view)));
 function setFsd(on) {
@@ -1257,7 +1361,7 @@ function renderBand() {
   $("#pTrucks").textContent = d.trucks; $("#pFps").textContent = Math.round(fps);
 }
 $("#copyJson").onclick = async () => { const t = JSON.stringify(bandData(), null, 1); try { await navigator.clipboard.writeText(t); toast("Copied data as JSON"); } catch { toast("Clipboard blocked; data logged to console"); console.log(t); } };
-function toast(msg, ms = 3200) { const t = $("#toast"); t.textContent = msg; t.hidden = false; clearTimeout(t._h); t._h = setTimeout(() => (t.hidden = true), ms); }
+function toast(msg, ms = 3200) { if (EMBED && parent !== window) { post({ type: "toast", msg }); return; } const t = $("#toast"); t.textContent = msg; t.hidden = false; clearTimeout(t._h); t._h = setTimeout(() => (t.hidden = true), ms); }
 
 // sources
 $$("#srcSeg button").forEach((b) => b.onclick = async () => {
@@ -1353,6 +1457,7 @@ function frame(now) {
 }
 
 await loadScene();
+SP.init();
 refreshOps();
 renderCatalog();
 map2d.init();

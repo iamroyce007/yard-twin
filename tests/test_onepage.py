@@ -251,3 +251,14 @@ def test_project_title_and_vin_picker_on_the_page(client):
     assert "/ui/vinpick.js" in html and 'id="carChip"' in html
     js = client.get("/ui/vinpick.js").text
     assert "/ops/vin/suggest" in js and "data-copy" in js
+
+
+def test_3d_has_the_choose_and_simulate_panel(client):
+    html = client.get("/3d/app/index.html").text
+    for el in ('id="simPanel"', 'id="spVin"', 'id="spRand"', 'data-to="bay:B1"', 'data-to="exit"', 'id="spGo"', 'id="spDemo"', 'id="spStop"'):
+        assert el in html, el
+    js = client.get("/3d/app/app.js").text
+    assert "SP.init()" in js and "/ops/vin/suggest" in js
+    # the drive it plans is the same route API the panel calls
+    page = client.get("/").text
+    assert 'id="cam3d"' not in page          # the duplicate camera bar that covered the panel is gone

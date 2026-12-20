@@ -43,6 +43,8 @@ If anything fails, the page shows the reason and the file and line, and the full
 - Sidebar, 7 tabs: **Overview** · **Trucks** (1 create a truck of any capacity, 2 add its cars one by one: Add best car,
   Pick on map, a model or a VIN, 3 Dispatch and watch it load) · **Cars** · **Closures** · **Routes** · **Layout** (GIS
   editor) · **More** (simulation, mode, user and role, drivers, conflicts and audit).
+- 3D view: **▶ Simulate a drive** panel on the left: 1 choose a car (click it, type part of its VIN, or 🎲 Any car),
+  2 choose Bay B1 / B2 / B3 / Exit gate, 3 press ▶ Simulate and watch it drive (camera follows). Also a 6-car demo.
 - VIN fields everywhere (search, truck "Add VIN", Cars tab, defects, routes with `vin:`) suggest cars as you type:
   any part of the VIN works (the last 4 to 6 digits are enough), and close matches are shown when a character is
   wrong or O was typed for 0. Click, or use ↑ ↓ Enter, to fill the field; 📋 copies a VIN. A car you click on the map,

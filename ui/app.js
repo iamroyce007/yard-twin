@@ -921,6 +921,7 @@ addEventListener("message", (e) => {
   const m = e.data;
   if (m.type === "ready") { ready3d = true; while (q3d.length) post3d(q3d.shift()); $$("#look3d button").forEach((b) => b.classList.toggle("on", b.dataset.look === m.look)); }
   if (m.type === "select" && m.vin && m.vin.length === 17) showVehicle(m.vin);
+  if (m.type === "toast" && m.msg) toast(String(m.msg));
   if (m.type === "look") $$("#look3d button").forEach((b) => b.classList.toggle("on", b.dataset.look === m.look));
   if (m.type === "perf") {
     localStorage.setItem("yt.3dslow", m.level >= 3 ? "1" : "");
@@ -1029,8 +1030,6 @@ function wireTop() {
   document.addEventListener("keydown", (e) => { if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); $("#q").focus(); } });
   $$("#viewSeg button").forEach((b) => b.addEventListener("click", () => setView(b.dataset.view)));
   $$("#look3d button").forEach((b) => b.addEventListener("click", () => { post3d({ type: "look", look: b.dataset.look }); $$("#look3d button").forEach((x) => x.classList.toggle("on", x === b)); }));
-  $$("#cam3d button").forEach((b) => b.addEventListener("click", () => { post3d({ type: "view", view: b.dataset.cam }); $$("#cam3d button").forEach((x) => x.classList.toggle("on", x === b)); }));
-  $("#home3d").addEventListener("click", () => post3d({ type: "home" }));
   $("#btnPause").addEventListener("click", async () => {
     statusSeq++;
     const s = await GET("/sim/status");
