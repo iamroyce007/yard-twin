@@ -322,7 +322,20 @@ def yard_static():
     if "static" not in _static_cache:
         fc = json.loads((DATA / "yard_annotations.geojson").read_text())
         # truck_staging guesses from the imagery inspection were rejected by the user ("nothing in shed")
-        keep = [f for f in fc["features"] if f["properties"]["kind"] not in ("slot", "truck_staging")]
+        keep = [f for f in fc["features"] if f["properties"]["kind"] not in ("slot", "truck_staging", "lane")]
+        # lanes as the router uses them: the parts that ran through parking slots are cut out
+        # (twin/graph.py clip_lanes), so the map never shows a road over parked cars
+        from shapely.geometry import mapping, shape
+        from twin.geo import geom_to_utm
+        from twin.graph import clip_lanes
+        y = live().yard
+        raw = [dict(geom=geom_to_utm(shape(f["geometry"])), f=f) for f in fc["features"] if f["properties"]["kind"] == "lane"]
+        tol = config().get("graph", {}).get("slot_tol_m", 1.0)
+        kept, _ = clip_lanes(raw, list(y.slot_polys), tol) if tol is not None else (raw, 0.0)
+        for ln in kept:
+            g = ln["geom"] if not ln.get("clipped") else geom_to_ll(ln["geom"])
+            props = dict(ln["f"]["properties"], **({"clipped": True} if ln.get("clipped") else {}))
+            keep.append(dict(type="Feature", properties=props, geometry=ln["f"]["geometry"] if not ln.get("clipped") else mapping(g)))
         _static_cache["static"] = dict(type="FeatureCollection", features=keep)
     return _static_cache["static"]
 

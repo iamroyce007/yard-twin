@@ -28,7 +28,7 @@ from shapely.geometry import LineString, MultiPolygon, Polygon, box, shape
 from shapely.ops import unary_union
 from shapely.prepared import prep
 
-from twin.geo import DATA, ENU
+from twin.geo import DATA, ENU, config
 
 from .enu import to_enu
 
@@ -279,9 +279,16 @@ def build() -> dict:
     yard = load_yard()
     dirs = _lane_dirs(yard)
     lane_geoms, marks, arrows, edges_src = [], [], [], []
-    for f in by.get("lane", []):
+    # lanes as routed: cut out of parking slots (twin/graph.py clip_lanes), so no asphalt runs over parked cars
+    from twin.graph import clip_lanes
+    slot_enu = [to_enu(e, shape(f["geometry"])) for f in by.get("slot", [])]
+    raw = [dict(geom=to_enu(e, shape(f["geometry"])), f=f) for f in by.get("lane", [])]
+    tol = config().get("graph", {}).get("slot_tol_m", 1.0)
+    if tol is not None:
+        raw, _ = clip_lanes(raw, slot_enu, tol)
+    for ln in raw:
+        f, g = ln["f"], ln["geom"]
         p = f["properties"]
-        g = to_enu(e, shape(f["geometry"]))
         if g.length < 1:
             continue
         lid = str(p.get("lane_id", ""))
@@ -320,6 +327,9 @@ def build() -> dict:
                 else:
                     marks += _dashes(part, 3.0, 7.0)
     roads = unary_union(lane_geoms + osm_roads).intersection(world)
+    # parking bays are concrete with painted lines, not road: the buffered aisle asphalt stops at the bays
+    if slot_enu:
+        roads = roads.difference(unary_union([s.buffer(0.05) for s in slot_enu]))
     road_polys = [_poly_json(p) for p in _polys(roads) if p.area > 4]
     edge_lines = []
     for p in _polys(roads.buffer(-0.35)):

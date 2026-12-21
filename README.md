@@ -68,7 +68,7 @@ With the server running, `python tools/audit_live.py` checks the MVP list end to
 
 Capacity (reports/capacity.md):
 
-- 9,324 imagery slots, of which 8,387 are usable after de-duplication and reachability
+- 9,324 imagery slots, of which 8,453 are usable after de-duplication (all reachable since the 2026-12-21 lane clipping; 8,387 before)
 - effective capacity: 7,548 slots (90 %)
 - optimised re-striping: about 9,300 slots
 - dispatch throughput: about 1,830 cars/day (limited by drivers)
@@ -107,6 +107,8 @@ tests/           50 tests (allocation, FIFO, routing, tracking, ENU, snapshot, e
 
 ```bash
 python -m twin.yard_model          # after editing annotations
+python -m twin.layout_check        # same slots / rows / lanes in annotations, 2D map, routing and 3D -> reports/layout_check.md
+python -m twin.route_check         # do planned drives run over parked cars? -> data/twin/route_check.json
 python -m sim.generate             # synthetic data
 python -m sim.simulate --compare   # 30-day comparison
 python -m capacity.layout_optimizer && python -m capacity.effective

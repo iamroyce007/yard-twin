@@ -1,5 +1,31 @@
 # Changelog
 
+## 2026-12-21: routes keep off parked cars; 2D map steady; one layout everywhere
+
+- **Cars drove over other cars.** 61 of the 573 annotated lanes (mostly OpenStreetMap service ways traced at a slant)
+  ran straight through parking rows, and the router used them. Fixed in `twin/graph.py`:
+  - `clip_lanes` cuts every lane out of the parking slots where it runs more than 1 m deep inside them
+    (3.3 km removed); gaps between parked cars inside a block are not roads;
+  - a road along a building is no longer cut by the building's traced outline (only over 3 m inside counts):
+    this reopened the real road below zone Z03, which had been reachable only over parked cars;
+  - inferred links between road pieces avoid slots; cut lane ends never snap across a parked car;
+  - drives keep to the middle of the aisle (`twin/drive.py`: the path is shifted sideways to clear parked cars,
+    probing across the car's whole length), and a three-point turn is allowed as a last resort at a dead end.
+  - Result (`python -m twin.route_check`, 300 random drives slot to bay): length over other slots 71.8 km to 0.68 km;
+    drives that never touch another slot 29 to 202. All 8,453 de-duplicated slots are reachable (was 8,387; 73
+    unreachable before), the network is one piece (was 58).
+  - The cached yard model rebuilds itself when the graph code or settings change (`GRAPH_VERSION`).
+- **2D map:** every shape now draws on one canvas (zones, boundary, lanes and closures used to redraw separately and
+  slide against each other after a pan or zoom), zoom snaps to quarter steps, slots have no outline (half the
+  drawing work). Selecting a car no longer moves the map (the slot popup does not pan; a car off screen is panned
+  to, no zoom jump), and the selected car gets a **pulsing ring** that follows it when it moves.
+  The map shows the lanes as routed (the cut-out parts are gone).
+- **Same layout everywhere** (`python -m twin.layout_check` -> `reports/layout_check.md`): annotations, the routing /
+  simulation model (2D map), and the 3D layout all have the same 9,324 slots, same ids and order, outlines within
+  6 mm; 45 zones, 300 rows with slots per row; the 3D lanes are the routed lanes (697 pieces) and the 3D asphalt no
+  longer covers parking bays. Found and listed for review: 11 slots whose centre lies outside the yard boundary and
+  10 outside their own zone polygon (edge rows in Z27 / Z35 / Z39 / Z44), 2 short rows in Z35 with overlapping slots.
+
 ## 2026-12-20: 3D is "choose and simulate" again
 
 - The 3D view's own controls (find a car, plan a route, Drive it, 6-car demo) were hidden inside the one-page app,

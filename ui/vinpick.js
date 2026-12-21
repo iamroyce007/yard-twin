@@ -19,6 +19,7 @@ function rememberVin(car) {
 function selectCar(car) {
   if (!car?.vin) return;
   lastCar = car; rememberVin(car);
+  if (typeof markCar === "function") markCar(car);     // ring on the map (app.js)
   const c = $("#carChip");
   if (c) { c.hidden = false; c.innerHTML = `<span class="muted">Selected car</span> <b class="mono">${esc(car.vin)}</b> <span class="muted">${esc(car.model || "")} ${esc(car.colour || "")}</span>
     <span class="grow"></span>${typeof B !== "undefined" && B.sel ? `<button data-chipadd class="primary" title="Load this car on ${esc(B.sel)}">＋ ${esc(B.sel)}</button>` : ""}<button data-copy="${esc(car.vin)}" title="Copy the VIN">📋</button><button data-chipx title="Clear">✕</button>`; }
@@ -36,7 +37,7 @@ document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-copy]");
   if (b) { e.preventDefault(); e.stopPropagation(); copyVin(b.dataset.copy); return; }
   if (e.target.closest("[data-chipadd]") && lastCar && typeof B !== "undefined" && B.sel) B.addCar({ vin: lastCar.vin }, e.target.closest("button"));
-  if (e.target.closest("[data-chipx]")) { lastCar = null; $("#carChip").hidden = true; }
+  if (e.target.closest("[data-chipx]")) { lastCar = null; $("#carChip").hidden = true; if (typeof clearCarMark === "function") clearCarMark(); }
 }, true);
 
 const VinBox = {

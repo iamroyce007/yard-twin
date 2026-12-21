@@ -1,0 +1,410 @@
+{
+ "ok": false,
+ "issues": [
+  "11 slots have their centre outside the yard boundary (e.g. Z03-R14-026, Z27-L-280962-002, Z27-L-280962-003)",
+  "10 slots lie outside their own zone polygon (e.g. Z27-L-280962-003, Z27-L-280962-004, Z27-L+286449-002)"
+ ],
+ "slot_ids": {
+  "annotations": 9324,
+  "model": 9324,
+  "markings_3d": 9324,
+  "duplicates_in_annotations": [],
+  "model_equals_annotations": true,
+  "markings_equal_model": true
+ },
+ "geometry": {
+  "model_vs_annotations_max_m": 0.0,
+  "markings_3d_vs_model_max_m": 0.006
+ },
+ "rows": {
+  "rows": 300,
+  "zones": 45,
+  "rows_off_line_or_overlapping": 2,
+  "rows_with_gaps": 178
+ },
+ "zones": {
+  "Z01": {
+   "slots": 4339,
+   "rows": 39,
+   "slots_per_row_min": 81,
+   "slots_per_row_max": 115,
+   "columns": 115
+  },
+  "Z02": {
+   "slots": 1577,
+   "rows": 30,
+   "slots_per_row_min": 25,
+   "slots_per_row_max": 73,
+   "columns": 73
+  },
+  "Z03": {
+   "slots": 791,
+   "rows": 30,
+   "slots_per_row_min": 1,
+   "slots_per_row_max": 31,
+   "columns": 31
+  },
+  "Z04": {
+   "slots": 143,
+   "rows": 4,
+   "slots_per_row_min": 21,
+   "slots_per_row_max": 41,
+   "columns": 41
+  },
+  "Z05": {
+   "slots": 112,
+   "rows": 4,
+   "slots_per_row_min": 16,
+   "slots_per_row_max": 39,
+   "columns": 39
+  },
+  "Z06": {
+   "slots": 193,
+   "rows": 8,
+   "slots_per_row_min": 21,
+   "slots_per_row_max": 25,
+   "columns": 25
+  },
+  "Z07": {
+   "slots": 179,
+   "rows": 12,
+   "slots_per_row_min": 9,
+   "slots_per_row_max": 18,
+   "columns": 18
+  },
+  "Z08": {
+   "slots": 110,
+   "rows": 8,
+   "slots_per_row_min": 10,
+   "slots_per_row_max": 19,
+   "columns": 19
+  },
+  "Z09": {
+   "slots": 113,
+   "rows": 7,
+   "slots_per_row_min": 8,
+   "slots_per_row_max": 19,
+   "columns": 19
+  },
+  "Z10": {
+   "slots": 168,
+   "rows": 8,
+   "slots_per_row_min": 17,
+   "slots_per_row_max": 21,
+   "columns": 21
+  },
+  "Z11": {
+   "slots": 109,
+   "rows": 5,
+   "slots_per_row_min": 20,
+   "slots_per_row_max": 22,
+   "columns": 22
+  },
+  "Z12": {
+   "slots": 60,
+   "rows": 4,
+   "slots_per_row_min": 1,
+   "slots_per_row_max": 28,
+   "columns": 28
+  },
+  "Z13": {
+   "slots": 142,
+   "rows": 9,
+   "slots_per_row_min": 9,
+   "slots_per_row_max": 17,
+   "columns": 17
+  },
+  "Z14": {
+   "slots": 118,
+   "rows": 10,
+   "slots_per_row_min": 4,
+   "slots_per_row_max": 16,
+   "columns": 16
+  },
+  "Z15": {
+   "slots": 151,
+   "rows": 4,
+   "slots_per_row_min": 30,
+   "slots_per_row_max": 35,
+   "columns": 35
+  },
+  "Z16": {
+   "slots": 131,
+   "rows": 10,
+   "slots_per_row_min": 6,
+   "slots_per_row_max": 16,
+   "columns": 16
+  },
+  "Z17": {
+   "slots": 100,
+   "rows": 5,
+   "slots_per_row_min": 11,
+   "slots_per_row_max": 22,
+   "columns": 22
+  },
+  "Z18": {
+   "slots": 102,
+   "rows": 6,
+   "slots_per_row_min": 8,
+   "slots_per_row_max": 19,
+   "columns": 19
+  },
+  "Z19": {
+   "slots": 71,
+   "rows": 4,
+   "slots_per_row_min": 15,
+   "slots_per_row_max": 18,
+   "columns": 18
+  },
+  "Z20": {
+   "slots": 69,
+   "rows": 7,
+   "slots_per_row_min": 4,
+   "slots_per_row_max": 13,
+   "columns": 13
+  },
+  "Z21": {
+   "slots": 62,
+   "rows": 5,
+   "slots_per_row_min": 8,
+   "slots_per_row_max": 15,
+   "columns": 15
+  },
+  "Z22": {
+   "slots": 66,
+   "rows": 4,
+   "slots_per_row_min": 14,
+   "slots_per_row_max": 19,
+   "columns": 19
+  },
+  "Z23": {
+   "slots": 30,
+   "rows": 4,
+   "slots_per_row_min": 1,
+   "slots_per_row_max": 12,
+   "columns": 12
+  },
+  "Z24": {
+   "slots": 31,
+   "rows": 9,
+   "slots_per_row_min": 1,
+   "slots_per_row_max": 6,
+   "columns": 6
+  },
+  "Z25": {
+   "slots": 9,
+   "rows": 1,
+   "slots_per_row_min": 8,
+   "slots_per_row_max": 8,
+   "columns": 8
+  },
+  "Z26": {
+   "slots": 23,
+   "rows": 8,
+   "slots_per_row_min": 1,
+   "slots_per_row_max": 4,
+   "columns": 4
+  },
+  "Z27": {
+   "slots": 26,
+   "rows": 6,
+   "slots_per_row_min": 1,
+   "slots_per_row_max": 6,
+   "columns": 6
+  },
+  "Z28": {
+   "slots": 21,
+   "rows": 8,
+   "slots_per_row_min": 1,
+   "slots_per_row_max": 5,
+   "columns": 5
+  },
+  "Z29": {
+   "slots": 24,
+   "rows": 3,
+   "slots_per_row_min": 1,
+   "slots_per_row_max": 6,
+   "columns": 6
+  },
+  "Z30": {
+   "slots": 8,
+   "rows": 1,
+   "slots_per_row_min": 8,
+   "slots_per_row_max": 8,
+   "columns": 8
+  },
+  "Z31": {
+   "slots": 14,
+   "rows": 3,
+   "slots_per_row_min": 2,
+   "slots_per_row_max": 8,
+   "columns": 8
+  },
+  "Z32": {
+   "slots": 25,
+   "rows": 5,
+   "slots_per_row_min": 1,
+   "slots_per_row_max": 6,
+   "columns": 6
+  },
+  "Z33": {
+   "slots": 6,
+   "rows": 1,
+   "slots_per_row_min": 6,
+   "slots_per_row_max": 6,
+   "columns": 6
+  },
+  "Z34": {
+   "slots": 6,
+   "rows": 1,
+   "slots_per_row_min": 6,
+   "slots_per_row_max": 6,
+   "columns": 6
+  },
+  "Z35": {
+   "slots": 21,
+   "rows": 4,
+   "slots_per_row_min": 3,
+   "slots_per_row_max": 3,
+   "columns": 3
+  },
+  "Z36": {
+   "slots": 9,
+   "rows": 2,
+   "slots_per_row_min": 4,
+   "slots_per_row_max": 5,
+   "columns": 5
+  },
+  "Z37": {
+   "slots": 29,
+   "rows": 4,
+   "slots_per_row_min": 1,
+   "slots_per_row_max": 7,
+   "columns": 7
+  },
+  "Z38": {
+   "slots": 28,
+   "rows": 8,
+   "slots_per_row_min": 1,
+   "slots_per_row_max": 6,
+   "columns": 6
+  },
+  "Z39": {
+   "slots": 36,
+   "rows": 7,
+   "slots_per_row_min": 1,
+   "slots_per_row_max": 8,
+   "columns": 8
+  },
+  "Z40": {
+   "slots": 8,
+   "rows": 1,
+   "slots_per_row_min": 8,
+   "slots_per_row_max": 8,
+   "columns": 8
+  },
+  "Z41": {
+   "slots": 9,
+   "rows": 1,
+   "slots_per_row_min": 9,
+   "slots_per_row_max": 9,
+   "columns": 9
+  },
+  "Z42": {
+   "slots": 9,
+   "rows": 1,
+   "slots_per_row_min": 9,
+   "slots_per_row_max": 9,
+   "columns": 9
+  },
+  "Z43": {
+   "slots": 20,
+   "rows": 4,
+   "slots_per_row_min": 1,
+   "slots_per_row_max": 4,
+   "columns": 4
+  },
+  "Z44": {
+   "slots": 20,
+   "rows": 4,
+   "slots_per_row_min": 1,
+   "slots_per_row_max": 7,
+   "columns": 7
+  },
+  "Z45": {
+   "slots": 6,
+   "rows": 1,
+   "slots_per_row_min": 6,
+   "slots_per_row_max": 6,
+   "columns": 6
+  }
+ },
+ "rows_to_review": [
+  {
+   "row": "Z35-L-281242",
+   "slots": 3,
+   "pitch_m": 8.61,
+   "max_off_line_m": 0.0,
+   "gaps": 1,
+   "too_close": 1,
+   "length_m": 17.2
+  },
+  {
+   "row": "Z35-L-281835",
+   "slots": 3,
+   "pitch_m": 5.0,
+   "max_off_line_m": 0.0,
+   "gaps": 0,
+   "too_close": 1,
+   "length_m": 10.0
+  }
+ ],
+ "boundaries": {
+  "slots_outside_yard_boundary": 11,
+  "examples_outside_yard": [
+   "Z03-R14-026",
+   "Z27-L-280962-002",
+   "Z27-L-280962-003",
+   "Z27-L-280962-004",
+   "Z27-L-280962-006",
+   "Z27-L-280962-007",
+   "Z27-L+286449-002",
+   "Z27-L+286450-001",
+   "Z35-L-281242-002",
+   "Z35-L+284848-005"
+  ],
+  "slots_outside_own_zone": 10,
+  "examples_outside_zone": [
+   "Z27-L-280962-003",
+   "Z27-L-280962-004",
+   "Z27-L+286449-002",
+   "Z27-L+286450-001",
+   "Z35-L-281242-002",
+   "Z38-L+288805-001",
+   "Z39-L-283471-004",
+   "Z39-L-283196-005",
+   "Z44-L-283086-003",
+   "Z44-L-283086-004"
+  ],
+  "zones_without_polygon": [],
+  "zones_partly_outside_yard": [],
+  "yard_area_m2": 283070
+ },
+ "lanes": {
+  "annotated": 573,
+  "routed_pieces": 697,
+  "markings_3d": 697,
+  "clipped_out_m": 2754.4,
+  "deep_in_slots_before_m": 355.0,
+  "deep_in_slots_after_m": 5.7,
+  "asphalt_3d_on_bays_m2": 0.0
+ },
+ "capacity": {
+  "slots": 9324,
+  "overlap_dropped": 871,
+  "usable": 8453,
+  "unreachable": 0,
+  "sim_usable_slots": 8453,
+  "graph_components": 1
+ }
+}

@@ -260,3 +260,9 @@ main.v-split .boardBody { grid-template-columns: 1fr; }
 .carchip .grow { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .carchip button { min-height: 30px; padding: 3px 9px; }
 button[data-copy] { min-height: 28px; padding: 2px 7px; font-size: 13px; }
+
+/* selected car on the map: pulsing ring (ui/app.js markCar) */
+.selring { pointer-events: none; }
+.selring i, .selring b { position: absolute; inset: 0; border-radius: 50%; border: 3px solid #3ea6ff; box-shadow: 0 0 0 2px rgba(0,0,0,.55), 0 0 14px rgba(62,166,255,.9); }
+.selring b { border-color: #fff; animation: selpulse 1.4s ease-out infinite; }
+@keyframes selpulse { from { transform: scale(.55); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }

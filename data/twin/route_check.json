@@ -1,0 +1,218 @@
+{
+  "routes": 300,
+  "clean_routes": 202,
+  "share_clean": 0.6733,
+  "driving_over_slots_m_total": 679.8,
+  "leaving_over_slots_routes": 101,
+  "worst": [
+    {
+      "slot": "Z25r-R01-008",
+      "bay": "B2",
+      "model": "Triber",
+      "length_m": 1924.5,
+      "leaving_over_slots_m": 0.0,
+      "driving_over_slots_m": 20.4,
+      "slots_crossed": [
+        "Z01-R35-001",
+        "Z01-R35-002",
+        "Z01-R36-001",
+        "Z01-R38-004",
+        "Z01-R38-005",
+        "Z26-L+69009-001",
+        "Z26-L+70505-001",
+        "Z26-L+76468-005"
+      ]
+    },
+    {
+      "slot": "Z03-R03-005",
+      "bay": "B1",
+      "model": "Duster",
+      "length_m": 2614.2,
+      "leaving_over_slots_m": 0.0,
+      "driving_over_slots_m": 19.8,
+      "slots_crossed": [
+        "Z03-R23-001",
+        "Z03-R23-002",
+        "Z05-R04-003",
+        "Z16-R05-001"
+      ]
+    },
+    {
+      "slot": "Z01-R04-087",
+      "bay": "B1",
+      "model": "Kiger",
+      "length_m": 1162.5,
+      "leaving_over_slots_m": 0.0,
+      "driving_over_slots_m": 16.4,
+      "slots_crossed": [
+        "Z01-R05-063",
+        "Z01-R05-064",
+        "Z01-R05-117",
+        "Z01-R05-118",
+        "Z01-R05-119",
+        "Z01-R05-120",
+        "Z01-R05-121"
+      ]
+    },
+    {
+      "slot": "Z03-R13-002",
+      "bay": "B2",
+      "model": "Kiger",
+      "length_m": 2349.8,
+      "leaving_over_slots_m": 0.0,
+      "driving_over_slots_m": 16.3,
+      "slots_crossed": [
+        "Z03-R30-032",
+        "Z05-R04-003",
+        "Z16-R05-001"
+      ]
+    },
+    {
+      "slot": "Z03-R11-007",
+      "bay": "B1",
+      "model": "Kiger",
+      "length_m": 2624.4,
+      "leaving_over_slots_m": 4.7,
+      "driving_over_slots_m": 16.3,
+      "slots_crossed": [
+        "Z03-R23-001",
+        "Z05-R04-003",
+        "Z05-R04-004",
+        "Z16-R05-001"
+      ]
+    },
+    {
+      "slot": "Z01-R38-094",
+      "bay": "B2",
+      "model": "Duster",
+      "length_m": 1877.9,
+      "leaving_over_slots_m": 0.0,
+      "driving_over_slots_m": 16.2,
+      "slots_crossed": [
+        "Z01-R35-001",
+        "Z01-R35-002",
+        "Z01-R36-001",
+        "Z01-R38-004",
+        "Z01-R38-005"
+      ]
+    },
+    {
+      "slot": "Z03-R13-024",
+      "bay": "B1",
+      "model": "Kiger",
+      "length_m": 2324.8,
+      "leaving_over_slots_m": 3.5,
+      "driving_over_slots_m": 15.8,
+      "slots_crossed": [
+        "Z03-R23-001",
+        "Z05-R04-003",
+        "Z05-R04-004",
+        "Z16-R05-001"
+      ]
+    },
+    {
+      "slot": "Z01-R37-033",
+      "bay": "B1",
+      "model": "Triber",
+      "length_m": 2087.5,
+      "leaving_over_slots_m": 0.0,
+      "driving_over_slots_m": 15.1,
+      "slots_crossed": [
+        "Z01-R35-001",
+        "Z01-R35-002",
+        "Z01-R36-001",
+        "Z01-R38-004",
+        "Z01-R38-005"
+      ]
+    },
+    {
+      "slot": "Z03-R06-010",
+      "bay": "B1",
+      "model": "Triber",
+      "length_m": 2557.6,
+      "leaving_over_slots_m": 0.0,
+      "driving_over_slots_m": 14.8,
+      "slots_crossed": [
+        "Z03-R30-032",
+        "Z05-R04-003",
+        "Z05-R04-004",
+        "Z16-R05-001"
+      ]
+    },
+    {
+      "slot": "Z03-R20-007",
+      "bay": "B3",
+      "model": "Duster",
+      "length_m": 2220.9,
+      "leaving_over_slots_m": 0.0,
+      "driving_over_slots_m": 14.7,
+      "slots_crossed": [
+        "Z05-R03-038",
+        "Z05-R04-003",
+        "Z16-R05-001"
+      ]
+    },
+    {
+      "slot": "Z03-R14-021",
+      "bay": "B2",
+      "model": "Duster",
+      "length_m": 2401.9,
+      "leaving_over_slots_m": 0.0,
+      "driving_over_slots_m": 13.8,
+      "slots_crossed": [
+        "Z05-R04-003",
+        "Z05-R04-004",
+        "Z16-R05-001"
+      ]
+    },
+    {
+      "slot": "Z03-R06-016",
+      "bay": "B3",
+      "model": "Triber",
+      "length_m": 2523.6,
+      "leaving_over_slots_m": 0.0,
+      "driving_over_slots_m": 13.3,
+      "slots_crossed": [
+        "Z05-R04-003",
+        "Z16-R05-001"
+      ]
+    },
+    {
+      "slot": "Z03-R08-022",
+      "bay": "B2",
+      "model": "Kiger",
+      "length_m": 2494.1,
+      "leaving_over_slots_m": 7.5,
+      "driving_over_slots_m": 13.3,
+      "slots_crossed": [
+        "Z05-R04-003",
+        "Z16-R05-001"
+      ]
+    },
+    {
+      "slot": "Z01-R39-033",
+      "bay": "B1",
+      "model": "Triber",
+      "length_m": 1719.8,
+      "leaving_over_slots_m": 0.0,
+      "driving_over_slots_m": 12.6,
+      "slots_crossed": [
+        "Z01-R36-001",
+        "Z01-R38-004",
+        "Z01-R38-005"
+      ]
+    },
+    {
+      "slot": "Z03-R05-004",
+      "bay": "B1",
+      "model": "Kiger",
+      "length_m": 2580.7,
+      "leaving_over_slots_m": 7.5,
+      "driving_over_slots_m": 12.3,
+      "slots_crossed": [
+        "Z05-R04-003",
+        "Z16-R05-001"
+      ]
+    }
+  ]
+}

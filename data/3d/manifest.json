@@ -51,7 +51,7 @@
   "markings": {
    "path": "markings.json",
    "slots": 9324,
-   "lanes": 573,
+   "lanes": 697,
    "alt_layout_slots": 9886
   },
   "snapshot_detections": {
@@ -87,4 +87,4 @@
   "vehicle models are procedural proxies sized by type"
  ],
  "seconds": 11.9
-}
+}

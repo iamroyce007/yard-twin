@@ -68,23 +68,52 @@ let ruleDoc = { lane_rules: {} };
 const COL = { F: "#c9e7c6", R: "#f3c766", O: "#3f6fb5", B: "#555c66" };
 function slotStyle(i) {
   const id = S.ids[i];
-  if (S.sel.has(id)) return { color: "#ffffff", weight: 2, fillColor: "#ffffff", fillOpacity: 0.55 };
-  if (S.hi.has(id)) return { color: "#ff9f1c", weight: 2, fillColor: "#ff9f1c", fillOpacity: 0.6 };
-  if (S.closed.has(id)) return { color: "#f85149", weight: 1, fillColor: "#f85149", fillOpacity: 0.6 };
-  if (S.cut.has(id)) return { color: "#bc8cff", weight: 1, fillColor: "#bc8cff", fillOpacity: 0.5 };
+  if (S.sel.has(id)) return { stroke: true, color: "#ffffff", weight: 2, fillColor: "#ffffff", fillOpacity: 0.55 };
+  if (S.hi.has(id)) return { stroke: true, color: "#ff9f1c", weight: 2, fillColor: "#ff9f1c", fillOpacity: 0.6 };
+  if (S.closed.has(id)) return { stroke: true, color: "#f85149", weight: 1, fillColor: "#f85149", fillOpacity: 0.6 };
+  if (S.cut.has(id)) return { stroke: true, color: "#bc8cff", weight: 1, fillColor: "#bc8cff", fillOpacity: 0.5 };
   const c = COL[S.status[i]] || "#888";
-  return { color: S.status[i] === "O" ? "#22324a" : c, weight: 0.5, fillColor: c, fillOpacity: S.status[i] === "O" ? 0.85 : S.status[i] === "F" ? 0.3 : 0.75 };
+  // no outline on ordinary slots: stroking ~9,000 polygons doubled every redraw (the gaps between slots show them)
+  return { stroke: false, fillColor: c, fillOpacity: S.status[i] === "O" ? 0.85 : S.status[i] === "F" ? 0.3 : 0.75 };
+}
+// Selected car: a pulsing ring on the map (an HTML marker, so it stays glued to the car while zooming).
+// The map only moves when the car is off screen, and then only pans (no zoom jump) unless zoomed far out.
+let selRing = null;
+function markCar(car) {
+  if (!map) return;
+  let at = null;
+  if (car?.slot_id && S.idx.has(car.slot_id)) at = S.layers[S.idx.get(car.slot_id)].getBounds().getCenter();
+  else if (car?.lonlat) at = ll(car.lonlat);
+  else if (car?.lat != null) at = L.latLng(car.lat, car.lon);
+  else if (car?.vin && movers.get(car.vin)) at = movers.get(car.vin).getLatLng();
+  if (!at) { if (selRing) { selRing.remove(); selRing = null; } return; }
+  const icon = L.divIcon({ className: "selring", iconSize: [44, 44], html: '<i></i><b></b>' });
+  if (!selRing) selRing = L.marker(at, { icon, pane: "selring", interactive: false, keyboard: false }).addTo(map);
+  else selRing.setLatLng(at);
+  selRing._vin = car.vin;
+}
+function clearCarMark() { if (selRing) { selRing.remove(); selRing = null; } }
+function reveal(at) {
+  if (!map || !at) return;
+  if (map.getZoom() < 16.5) { map.setView(at, 18.5); return; }
+  if (!map.getBounds().pad(-0.12).contains(at)) map.panTo(at, { animate: true, duration: 0.4 });
 }
 function restyle(i) { const L_ = S.layers[i]; if (L_) L_.setStyle(slotStyle(i)); }
 function restyleIds(ids) { for (const id of ids) { const i = S.idx.get(id); if (i != null) restyle(i); } }
 
 async function initMap() {
   const ys = await GET("/yard/slots");
-  map = L.map("map", { preferCanvas: true, zoomControl: true, boxZoom: false, maxZoom: 21, zoomSnap: 0, zoomDelta: 0.5, wheelPxPerZoomLevel: 120 }).setView(ys.center, 17);
-  canvas = L.canvas({ padding: 0.3, tolerance: 2 });
-  L.tileLayer("/tiles/{z}/{x}/{y}.jpg", { maxNativeZoom: 18, maxZoom: 21, attribution: "Esri, Maxar (prototype only)" }).addTo(map);
+  // ONE canvas for every drawn shape (slots, lanes, zones, boundary, closures): with several canvases each
+  // redraws on its own after a pan / zoom and the layers visibly slide against each other. Zoom snaps to
+  // quarter steps (every fractional wheel step used to trigger a full ~9,000-slot redraw), and the canvas
+  // covers a third of a screen beyond the edges so a short pan does not show empty margins before the redraw.
+  canvas = L.canvas({ padding: 0.35, tolerance: 2 });
+  map = L.map("map", { renderer: canvas, preferCanvas: true, zoomControl: true, boxZoom: false, maxZoom: 21, zoomSnap: 0.25, zoomDelta: 0.5,
+    wheelPxPerZoomLevel: 90, wheelDebounceTime: 60 }).setView(ys.center, 17);
+  L.tileLayer("/tiles/{z}/{x}/{y}.jpg", { maxNativeZoom: 18, maxZoom: 21, keepBuffer: 4, attribution: "Esri, Maxar (prototype only)" }).addTo(map);
   map.createPane("ops").style.zIndex = 450;
-  opsR = L.canvas({ pane: "ops", padding: 0.3 });
+  map.createPane("selring").style.zIndex = 640;
+  opsR = canvas;                   // closures / rules draw last on the same canvas, so they stay on top
   staticGroup = L.layerGroup().addTo(map);
   liveGroup = L.layerGroup().addTo(map);
   overlayGroup = L.layerGroup().addTo(map);
@@ -254,7 +283,7 @@ async function onSlotClick(i, e) {
     ${d.occupant && B.sel ? `<button data-act="truck" class="primary">＋ Add to ${esc(B.sel)}</button>` : ""}
     <button data-act="close">Close slot…</button><button data-act="sel">Select</button><button data-act="zone">Zone ${esc(d.zone_id)}</button>`;
   if (d.occupant) selectCar({ vin: d.occupant, slot_id: id });
-  const pop = L.popup().setLatLng(e.latlng).setContent(html).openOn(map);
+  const pop = L.popup({ autoPan: false }).setLatLng(e.latlng).setContent(html).openOn(map);   // never move the map under the user
   const el = pop.getElement();
   el.querySelector("[data-vin]")?.addEventListener("click", (ev) => { ev.preventDefault(); showTab("vehicles"); showVehicle(d.occupant); });
   el.querySelector('[data-act="truck"]')?.addEventListener("click", () => { map.closePopup(); B.addCar({ vin: d.occupant }); });
@@ -622,9 +651,9 @@ async function searchVehicles(ev) {
 }
 async function showVehicle(vin) {
   const v = await GET(`/ops/vehicles/${vin}`);
-  if (v.lonlat) { map.setView(ll(v.lonlat), Math.max(map.getZoom(), 19)); const old = [...S.hi]; S.hi = new Set(v.slot_id ? [v.slot_id] : []); restyleIds([...old, ...S.hi]); }
+  if (v.lonlat) { reveal(ll(v.lonlat)); const old = [...S.hi]; S.hi = new Set(v.slot_id ? [v.slot_id] : []); restyleIds([...old, ...S.hi]); }
   post3d({ type: "select", vin }); openAcc("vehicles", false);
-  selectCar({ vin: v.vin, model: v.model, colour: v.colour, slot_id: v.slot_id });
+  selectCar({ vin: v.vin, model: v.model, colour: v.colour, slot_id: v.slot_id, lonlat: v.lonlat });
   const el = document.createElement("div");
   el.className = "card";
   el.innerHTML = `<b class="mono">${esc(v.vin)}</b> <button data-copy="${esc(v.vin)}" title="Copy the VIN">📋</button> · ${esc(v.brand)} ${esc(v.model)} ${esc(v.variant)}
@@ -877,6 +906,7 @@ function upsertMover(m) {
     if (truck || $("#showCars").checked) moverGroup.addLayer(mk);
   } else {
     mk.setLatLng([m.lat, m.lon]);
+    if (selRing && selRing._vin === key) selRing.setLatLng([m.lat, m.lon]);   // the ring follows a moving car
     if (!truck) mk.setStyle({ fillColor: m.st === "PICKED" ? "#e63946" : "#2ec4b6" });
   }
 }
