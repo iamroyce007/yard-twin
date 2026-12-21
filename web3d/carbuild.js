@@ -88,13 +88,14 @@ function weld(g, tol = 1e-4) {
 }
 
 // one wheel: tyre (rounded section, lathed) + alloy rim with spokes on both faces; axle along x
-export function wheelGeometry(r, w, hero, mid = false) {
+export function wheelGeometry(r, w, hero, mid = false, far = false) {
   const S = hero ? 40 : 12, parts = [];
   const rimR = r * 0.64, e = Math.min(0.035, w * 0.2);
-  if (mid) {                                       // distance wheel: tyre + silver rim face each side (~64 triangles)
-    const prof = [[rimR, -w / 2], [r, -w / 2 + e], [r, w / 2 - e], [rimR, w / 2]].map(([x, y]) => new THREE.Vector2(x, y));
-    parts.push([new THREE.LatheGeometry(prof, 8), C.tyre]);
-    for (const sgn of [-1, 1]) { const f = new THREE.CircleGeometry(rimR, 8); f.rotateX(sgn * Math.PI / 2); f.translate(0, sgn * (w / 2 - 0.02), 0); parts.push([f, C.rim]); }
+  if (mid || far) {                                // distance wheel: tyre + silver rim face each side (~64 / ~36 triangles)
+    const sg = far ? 6 : 8;
+    const prof = (far ? [[rimR, -w / 2], [r, -w / 2], [r, w / 2], [rimR, w / 2]] : [[rimR, -w / 2], [r, -w / 2 + e], [r, w / 2 - e], [rimR, w / 2]]).map(([x, y]) => new THREE.Vector2(x, y));
+    parts.push([new THREE.LatheGeometry(prof, sg), C.tyre]);
+    for (const sgn of [-1, 1]) { const f = new THREE.CircleGeometry(rimR, sg); f.rotateX(sgn * Math.PI / 2); f.translate(0, sgn * (w / 2 - 0.02), 0); parts.push([f, C.rim]); }
   } else {
   const prof = [[rimR, -w / 2], [r - e, -w / 2], [r - e * 0.3, -w / 2 + e * 0.3], [r, -w / 2 + e], [r, w / 2 - e], [r - e * 0.3, w / 2 - e * 0.3], [r - e, w / 2], [rimR, w / 2]]
     .map(([x, y]) => new THREE.Vector2(x, y));
@@ -128,7 +129,8 @@ export function wheelGeometry(r, w, hero, mid = false) {
 }
 
 export function buildCar(name, m, detail = "fleet") {
-  const hero = detail === "hero", mid = detail === "mid";   // mid: the same car with fewer sections and small parts left out (distance)
+  const hero = detail === "hero", far = detail === "far", mid = detail === "mid" || far;   // mid: the same car with fewer sections and
+  // small parts left out (distance); far: fewer sections again, lamps / grille / plates / wheels only (the many cars far away)
   const { length: L, width: W, height: H } = m.dims_m;
   const side = m.side, plan = m.plan;
   const body = (m.body || "").toLowerCase(), suv = SUV.test(body);
@@ -155,9 +157,9 @@ export function buildCar(name, m, detail = "fleet") {
   const kc = hero ? 5 : mid ? 1 : 2;
 
   // stations: dense at the nose and tail and around the arches
-  const N = hero ? 90 : mid ? 11 : 20, us = [];
+  const N = hero ? 90 : far ? 7 : mid ? 11 : 20, us = [];
   for (let i = 0; i <= N; i++) { const t = i / N; us.push(0.004 + 0.992 * (t - Math.sin(2 * Math.PI * t) / (2 * Math.PI) * 0.6)); }
-  for (const w of wu) for (const d of (hero ? [-1, -0.7, -0.35, 0, 0.35, 0.7, 1] : mid ? [-1, 0, 1] : [-1, -0.5, 0, 0.5, 1])) us.push(w + d * ra / L);
+  for (const w of wu) for (const d of (hero ? [-1, -0.7, -0.35, 0, 0.35, 0.7, 1] : far ? [-1, 1] : mid ? [-1, 0, 1] : [-1, -0.5, 0, 0.5, 1])) us.push(w + d * ra / L);
   us.sort((a, b) => a - b);
   const U = us.filter((u, i) => i === 0 || u - us[i - 1] > 0.002);
 
@@ -226,9 +228,10 @@ export function buildCar(name, m, detail = "fleet") {
   for (const s of [-1, 1]) {
     // headlamp: dark housing, bright projector lens and LED signature strip
     onFront(s * hwF * 0.64, yHL, 0.4, 0.13, C.black, 0.12, 0.012);
-    onFront(s * hwF * 0.58, yHL + 0.005, 0.13, 0.075, C.lamp, 0.12, 0.022);
-    onFront(s * hwF * 0.74, yHL + 0.005, 0.11, 0.065, C.lampIn, 0.12, 0.022);
-    onFront(s * hwF * 0.64, yHL - 0.052, 0.36, 0.018, C.lamp, 0.12, 0.024);
+    if (far) onFront(s * hwF * 0.64, yHL + 0.005, 0.26, 0.075, C.lamp, 0.12, 0.022);
+    else { onFront(s * hwF * 0.58, yHL + 0.005, 0.13, 0.075, C.lamp, 0.12, 0.022);
+      onFront(s * hwF * 0.74, yHL + 0.005, 0.11, 0.065, C.lampIn, 0.12, 0.022);
+      onFront(s * hwF * 0.64, yHL - 0.052, 0.36, 0.018, C.lamp, 0.12, 0.024); }
     onRear(s * hwR * 0.72, yTL, 0.36, 0.14, [0.25, 0.02, 0.025], 0.12, 0.012);
     onRear(s * hwR * 0.72, yTL + 0.025, 0.32, 0.035, C.tail, 0.12, 0.022);
     if (mid) continue;
@@ -257,7 +260,7 @@ export function buildCar(name, m, detail = "fleet") {
     trim.box(s * (hwm * 0.985 + 0.004), clear + 0.07, (zs0 + zs1) / 2, 0.03, 0.13, zs1 - zs0, suv ? C.black : C.trim);
     // flares: ribbon around each arch, standing out from the body side
     for (const zw of wheelsZ) {
-      const uw = (zw + L / 2) / L, x = s * (half(uw) * 0.985 + 0.012), steps = hero ? 18 : mid ? 3 : 7, wid = suv ? 0.07 : 0.03;
+      const uw = (zw + L / 2) / L, x = s * (half(uw) * 0.985 + 0.012), steps = hero ? 18 : far ? 2 : mid ? 3 : 7, wid = suv ? 0.07 : 0.03;
       for (let q = 0; q < steps; q++) {
         const a0 = Math.PI * q / steps, a1 = Math.PI * (q + 1) / steps;
         const P = (a, rr) => [x, wr + Math.sin(a) * rr, zw + Math.cos(a) * rr];
@@ -286,5 +289,5 @@ export function buildCar(name, m, detail = "fleet") {
   trim.box(0, clear + 0.01, 0, half(0.5) * 1.9, 0.02, L * 0.88, C.well);
 
   const wheels = wheelsZ.flatMap((z) => [-1, 1].map((s) => [s * (half((z + L / 2) / L) * 0.985 - ww / 2 - 0.02), wr, z]));
-  return { body: paint.build(true), roof: roof.build(true), glass: trim.build(false), wheel: wheelGeometry(wr, ww, hero, mid), wheels, r: wr, dims: m.dims_m };
+  return { body: paint.build(true), roof: roof.build(true), glass: trim.build(false), wheel: wheelGeometry(wr, ww, hero, mid && !far, far), wheels, r: wr, dims: m.dims_m };
 }
