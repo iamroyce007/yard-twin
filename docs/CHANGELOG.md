@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-21 (3): Simulate a drive moved into the right sidebar
+
+- The "▶ Simulate a drive" panel no longer floats over the 3D view: it is the **Simulate** tab in the page's right
+  sidebar (choose a car by VIN, 🎲 or a click on the map / in 3D; destination; speed; Simulate; 6-car demo; Stop;
+  whole yard; camera). Pressing a button from the map view opens the 3D view, where the drive plays. Choosing a car
+  keeps you on the Simulate tab. The standalone 3D page (/3d/app) keeps its own floating panel.
+
 ## 2026-12-21 (2): crisp cars, real loading onto car carriers, richer 3D world
 
 - **Cars** are now built procedurally in the browser (`web3d/carbuild.js`) from each model's catalogue size, its

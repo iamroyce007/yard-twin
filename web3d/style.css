@@ -125,7 +125,7 @@ footer#band { height: var(--band); display: flex; align-items: center; gap: 12px
 #spSugg mark { background: rgba(62,166,255,.35); color: #fff; } #spSugg .muted { font-size: 12px; }
 #spOut table { width: 100%; } #spOut .flag { color: var(--warn); }
 body:not(.embed) #simPanel { top: 56px; max-height: calc(100% - 68px); overflow: auto; }
-body.embed #simPanel { top: 10px; left: 10px; max-height: calc(100% - 20px); overflow: auto; }
+body.embed #simPanel { display: none !important; }   /* in the one-page app it is in the page's right sidebar (Simulate tab) */
 body.embed header#top, body.embed #rail, body.embed footer#band { display: none !important; }
 body.embed main { height: 100% !important; }
 #lookSeg { margin-bottom: 8px; }

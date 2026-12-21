@@ -78,6 +78,7 @@
     <div id="found"></div>
     <nav id="tabs" role="tablist" aria-label="Sections">
       <button data-tab="overview" class="on">◷<span>Overview</span></button>
+      <button data-tab="drive">▶<span>Simulate</span></button>
       <button data-tab="trucks">⛟<span>Trucks</span><em id="tbTrucks"></em></button>
       <button data-tab="vehicles">◉<span>Cars</span></button>
       <button data-tab="closures">⛔<span>Closures</span><em id="tbClos"></em></button>
@@ -85,6 +86,27 @@
       <button data-tab="layout">✎<span>Layout</span></button>
       <button data-tab="more">⚙<span>More</span></button>
     </nav>
+
+    <!-- ---------------------------------------------------- simulate a drive (plays in the 3D view) -->
+    <details class="acc" id="acc-drive">
+      <summary><span class="ic">▶</span>Simulate a drive</summary>
+      <div class="body" id="drive">
+        <div class="sp-step"><span class="n">1</span>Choose a car <span class="muted">(click one on the map or in 3D, or type its VIN)</span></div>
+        <div class="row"><input id="drVin" class="grow" placeholder="VIN: any part, e.g. the last digits" aria-label="VIN of the car to drive"><button id="drRand" type="button" title="Pick a random parked car">🎲 Any car</button></div>
+        <div id="drCar" class="sp-car muted">No car chosen yet</div>
+        <div class="sp-step"><span class="n">2</span>Drive it to</div>
+        <div class="seg big full" id="drDest">
+          <button data-to="bay:B1" class="on">Bay B1</button><button data-to="bay:B2">Bay B2</button><button data-to="bay:B3">Bay B3</button><button data-to="exit">Exit gate</button>
+        </div>
+        <div class="sp-step"><span class="n">3</span>Simulate <span class="muted">(plays in the 3D view)</span></div>
+        <div class="row"><button id="drGo" class="primary big grow" type="button" disabled>▶ Simulate</button>
+          <span class="seg" id="drRate" title="Playback speed"><button data-r="1">1×</button><button data-r="3" class="on">3×</button><button data-r="10">10×</button></span></div>
+        <div id="drOut" class="sub"></div>
+        <div class="row wrap"><button id="drDemo" type="button" title="6 cars drive from their slots to the bays at the same time, giving way to each other">🚗 6-car demo</button>
+          <button id="drStop" type="button" disabled>■ Stop</button><button id="drHome" type="button" title="Back to the whole-yard view">⌂ Whole yard</button></div>
+        <div class="row"><span class="muted">Camera</span><span class="seg" id="drCam"><button data-v="orbit" class="on">Orbit</button><button data-v="chase">Follow</button><button data-v="top">Top</button><button data-v="fsd">Driver</button></span></div>
+      </div>
+    </details>
 
     <!-- ---------------------------------------------------- overview -->
     <details class="acc" id="acc-overview" open>

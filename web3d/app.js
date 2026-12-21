@@ -1231,6 +1231,26 @@ const SP = {
     // keep clicks on the panel away from the 3D (no camera drag, no car pick through the panel)
     for (const ev of ["pointerdown", "pointerup", "wheel", "click", "dblclick"]) $("#simPanel").addEventListener(ev, (e) => e.stopPropagation());
     this.sync();
+    // inside the one-page app the panel lives in the page's right sidebar: mirror its state there, take its clicks
+    if (EMBED) {
+      let t = 0; const pub = () => { clearTimeout(t); t = setTimeout(() => this.publish(), 30); };
+      new MutationObserver(pub).observe($("#simPanel"), { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["class", "disabled"] }); pub();
+    }
+  },
+  publish() {
+    const on = (s) => $(s + " .on")?.dataset;
+    post({ type: "simstate", car: $("#spCar").innerHTML, ok: $("#spCar").classList.contains("ok"), go: $("#spGo").textContent, goOff: $("#spGo").disabled,
+      out: $("#spOut").innerHTML, stopOff: $("#spStop").disabled, demoOff: $("#spDemo").disabled, to: on("#spDest")?.to, rate: on("#spSpeed")?.r, cam: on("#spCam")?.v });
+  },
+  command(m) {
+    const click = (s) => { const b = $(s); if (b && !b.disabled) b.click(); };
+    const ids = { random: "#spRand", go: "#spGo", demo: "#spDemo", stop: "#spStop", home: "#spHome" };
+    if (ids[m.act]) click(ids[m.act]);
+    else if (m.act === "dest") click(`#spDest [data-to="${CSS.escape(String(m.to))}"]`);
+    else if (m.act === "rate") click(`#spSpeed [data-r="${CSS.escape(String(m.r))}"]`);
+    else if (m.act === "cam") click(`#spCam [data-v="${CSS.escape(String(m.v))}"]`);
+    else if (m.act === "pick" && m.vin) this.pick(String(m.vin).toUpperCase());
+    else if (m.act === "state") this.publish();
   },
   async suggest(q) {
     const t = q.replace(/[^A-Za-z0-9]/g, "");
@@ -1589,6 +1609,7 @@ addEventListener("message", (e) => {
   if (m.type === "pause") { PERF.hiddenByPage = !!m.on; PERF.pause(m.on || document.hidden); }
   if (m.type === "quality" && Number.isInteger(m.level)) { PERF.level = Math.max(0, Math.min(PERF.LEVELS.length - 1, m.level)); PERF.costs = []; PERF.apply(); }
   if (m.type === "route" && m.data) showRoute(m.data);
+  if (m.type === "sim") SP.command(m);
   if (m.type === "home") { const [x0, y0, x1, y1] = extent; const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; setView("orbit");
     camera.position.copy(V(cx - 250, cy - 420, 380)); controls.target.copy(V(cx, cy, 0)); }
 });

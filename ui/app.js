@@ -652,7 +652,7 @@ async function searchVehicles(ev) {
 async function showVehicle(vin) {
   const v = await GET(`/ops/vehicles/${vin}`);
   if (v.lonlat) { reveal(ll(v.lonlat)); const old = [...S.hi]; S.hi = new Set(v.slot_id ? [v.slot_id] : []); restyleIds([...old, ...S.hi]); }
-  post3d({ type: "select", vin }); openAcc("vehicles", false);
+  post3d({ type: "select", vin }); if (curTab !== "drive") openAcc("vehicles", false);   // stay on Simulate while choosing a car there
   selectCar({ vin: v.vin, model: v.model, colour: v.colour, slot_id: v.slot_id, lonlat: v.lonlat });
   const el = document.createElement("div");
   el.className = "card";
@@ -803,9 +803,9 @@ async function auditLog() {
 }
 
 // ============================================================================ accordion sidebar + wiring
-const ACC = { closures: "closures", lanes: "lanes", layout: "layout", vehicles: "vehicles", loading: "trucks", trucks: "trucks", drivers: "drivers", audit: "audit", overview: "overview", sim: "sim" };
+const ACC = { closures: "closures", lanes: "lanes", layout: "layout", vehicles: "vehicles", loading: "trucks", trucks: "trucks", drivers: "drivers", audit: "audit", overview: "overview", sim: "sim", drive: "drive" };
 // the sidebar shows ONE tab at a time; "more" holds simulation, drivers and the audit log
-const TABS = { overview: ["overview"], trucks: ["trucks"], vehicles: ["vehicles"], closures: ["closures"], lanes: ["lanes"], layout: ["layout"], more: ["sim", "drivers", "audit"] };
+const TABS = { overview: ["overview"], drive: ["drive"], trucks: ["trucks"], vehicles: ["vehicles"], closures: ["closures"], lanes: ["lanes"], layout: ["layout"], more: ["sim", "drivers", "audit"] };
 let curTab = "overview";
 function tabOf(acc) { return Object.keys(TABS).find((t) => TABS[t].includes(acc)) || "overview"; }
 function accOpen(name) { return $(`#acc-${ACC[name] || name}`)?.open; }
@@ -952,6 +952,7 @@ addEventListener("message", (e) => {
   if (m.type === "ready") { ready3d = true; while (q3d.length) post3d(q3d.shift()); $$("#look3d button").forEach((b) => b.classList.toggle("on", b.dataset.look === m.look)); }
   if (m.type === "select" && m.vin && m.vin.length === 17) showVehicle(m.vin);
   if (m.type === "toast" && m.msg) toast(String(m.msg));
+  if (m.type === "simstate") Drive.show(m);
   if (m.type === "look") $$("#look3d button").forEach((b) => b.classList.toggle("on", b.dataset.look === m.look));
   if (m.type === "perf") {
     localStorage.setItem("yt.3dslow", m.level >= 3 ? "1" : "");
@@ -970,6 +971,32 @@ function setView(v) {
   setTimeout(() => map && map.invalidateSize(), 60);
   if (v !== "map" && map) { const c = map.getCenter(); post3d({ type: "fly", ...enuOf([c.lng, c.lat]), dist: Math.max(120, 40 * Math.pow(2, 20 - map.getZoom())) }); }
 }
+
+// ============================================================================ Simulate a drive (sidebar; it plays in the 3D view)
+const Drive = {
+  wire() {
+    const send = (m) => { if ($("#main").className === "v-map") setView("3d"); post3d({ type: "sim", ...m }); };
+    VinBox.attach($("#drVin"), { scope: "yard", onPick: (vin) => { $("#drVin").value = vin; send({ act: "pick", vin }); } });
+    $("#drVin").addEventListener("keydown", (e) => { if (e.key === "Enter" && $("#drVin").value.trim().length === 17) send({ act: "pick", vin: $("#drVin").value.trim() }); });
+    $("#drRand").onclick = () => send({ act: "random" });
+    $("#drGo").onclick = () => send({ act: "go" });
+    $("#drDemo").onclick = () => send({ act: "demo" });
+    $("#drStop").onclick = () => send({ act: "stop" });
+    $("#drHome").onclick = () => send({ act: "home" });
+    $$("#drDest button").forEach((b) => b.onclick = () => { $$("#drDest button").forEach((x) => x.classList.toggle("on", x === b)); send({ act: "dest", to: b.dataset.to }); });
+    $$("#drRate button").forEach((b) => b.onclick = () => { $$("#drRate button").forEach((x) => x.classList.toggle("on", x === b)); send({ act: "rate", r: b.dataset.r }); });
+    $$("#drCam button").forEach((b) => b.onclick = () => send({ act: "cam", v: b.dataset.v }));
+  },
+  // state of the 3D's drive panel, mirrored here
+  show(m) {
+    const none = !m.car || m.car === "No car chosen yet";
+    $("#drCar").innerHTML = m.car || "No car chosen yet"; $("#drCar").classList.toggle("ok", !!m.ok); $("#drCar").classList.toggle("muted", none);
+    $("#drGo").textContent = m.go || "▶ Simulate"; $("#drGo").disabled = !!m.goOff;
+    $("#drOut").innerHTML = m.out || ""; $("#drStop").disabled = !!m.stopOff; $("#drDemo").disabled = !!m.demoOff;
+    const pick = (sel, key, v) => { if (v != null) $$(sel + " button").forEach((b) => b.classList.toggle("on", b.dataset[key] === String(v))); };
+    pick("#drDest", "to", m.to); pick("#drRate", "r", m.rate); pick("#drCam", "v", m.cam);
+  },
+};
 
 // ============================================================================ live dashboard (KPI strip + overview section)
 const fmtN = (n) => (n == null ? "—" : Number(n).toLocaleString());
@@ -1112,6 +1139,7 @@ async function listDefects() {
   VinBox.attach($("#q"), { scope: "all", onPick: (vin) => showVehicle(vin) });
   VinBox.attach($("#vSearch [name=vin]"), { scope: "all", onPick: (vin) => showVehicle(vin) });
   VinBox.attach($("#defVin"), { scope: "yard" });
+  Drive.wire();
   VinBox.attach($("#rFrom"), { scope: "yard", prefix: "vin:" });
   VinBox.attach($("#rTo"), { scope: "yard", prefix: "vin:" });
   pollStatus(); setInterval(pollStatus, 2000);
