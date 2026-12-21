@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-21 (4): rendered cars at every distance
+
+- The 3D view no longer swaps parked cars for grey boxes when zoomed out or on a slow computer: every car is the rendered model (body, glass, lamps, grille, wheels) at all distances.
+- Further than 140 m the fleet draws a lighter build of the same car (carbuild `mid`, about 1,200 triangles instead of 3,200; same paint and position), which halves the triangles in overview views (24 M to 11.6 M for 6,300 cars).
+- Box stand-ins remain only on request with `?boxes` for very weak computers.
+
 ## 2026-12-21 (3): Simulate a drive moved into the right sidebar
 
 - The "▶ Simulate a drive" panel no longer floats over the 3D view: it is the **Simulate** tab in the page's right

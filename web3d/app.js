@@ -96,9 +96,10 @@ const KIT = {};
 // Cars are built procedurally (carbuild.js) from each model's real size, traced plan and measured side profile:
 // crisp lofted bodies, glass, lamps, grille, cladding and alloy wheels. ?oldcars keeps the earlier traced meshes.
 function carKit(name, m) {
-  const f = buildCar(name, m, "fleet"), h = buildCar(name, m, "hero");
+  const f = buildCar(name, m, "fleet"), h = buildCar(name, m, "hero"), d = buildCar(name, m, "mid");
   return { name, dims: m.dims_m, wheels: f.wheels, r: f.r, body: f.body, roof: f.roof, glass: f.glass, glassMat: MAT.trim, wheel: f.wheel,
-    hero: { body: h.body, roof: h.roof, glass: h.glass, wheel: h.wheel } };
+    hero: { body: h.body, roof: h.roof, glass: h.glass, wheel: h.wheel },
+    mid: { body: d.body, roof: d.roof, glass: d.glass, wheel: d.wheel } };
 }
 function buildKit() {
   if (!QS.has("oldcars")) {
@@ -323,7 +324,7 @@ function lodPhotoMat(k) { return new THREE.MeshStandardMaterial({ color: k.bodyM
 
 class Fleet {
   constructor(group) {
-    this.far = false;
+    this.far = false; this.level = 0;
     this.part = {}; this.rec = new Map(); this.moving = new Set(); this.dirty = new Set(); this.hidden = null; this.group = group;
     for (const name of Object.keys(KIT)) if (!KIT[name].photo) this.partFor(name);
   }
@@ -350,6 +351,18 @@ class Fleet {
     lod.instanceMatrix = P.body.instanceMatrix; if (P.body.instanceColor) lod.instanceColor = P.body.instanceColor;
     lod.count = P.body.count; lod.frustumCulled = false; lod.visible = this.far; lod.userData.mat0 = lod.material;
     this.group.add(lod); P.lod = lod;
+    // distance car (carbuild "mid", ~1,200 triangles): the same rendered car with fewer sections, sharing the
+    // instance matrices and paint of the full one, so switching level is only a visibility change
+    if (P.mid) for (const im of Object.values(P.mid)) { this.group.remove(im); im.dispose(); }
+    P.mid = null;
+    if (k.mid) {
+      const share = (g, mat, src) => { const im = new THREE.InstancedMesh(g, mat, src.instanceMatrix.count);
+        im.instanceMatrix = src.instanceMatrix; if (src.instanceColor) im.instanceColor = src.instanceColor;
+        im.count = src.count; im.frustumCulled = false; im.visible = this.level === 1; im.userData.mat0 = mat; this.group.add(im); return im; };
+      P.mid = { body: share(k.mid.body, pm, P.body), roof: share(k.mid.roof, pm, P.roof), glass: share(k.mid.glass, k.glassMat || MAT.glass, P.glass),
+                wheel: share(k.mid.wheel, MAT.wheel, P.wheel) };
+    }
+    if (this.level) this.setLevel(this.level, true);
     P.cap = cap; if (this.fsd) this.setFsd(true);
   }
   model(m) { return KIT[m] ? m : GENERIC; }
@@ -426,26 +439,30 @@ class Fleet {
     P.n--; P.keys.length = P.n; this.rec.delete(key); this.moving.delete(key); this.dirty.add(r.pk);
   }
   clear() { for (const P of Object.values(this.part)) P.n = 0, P.keys = []; this.rec.clear(); this.moving.clear(); Object.keys(this.part).forEach((m) => this.dirty.add(m)); }
-  // far = draw the low-detail stand-ins (overview distances, or a slow computer)
-  setFar(far) {
-    if (far === this.far) return; this.far = far;
-    for (const P of Object.values(this.part)) { P.body.visible = P.roof.visible = P.glass.visible = !far; P.lod.visible = far; }
+  // level 0: full cars, 1: the distance cars (still rendered cars, fewer triangles), 2: box stand-ins (?boxes only)
+  setLevel(level, force = false) {
+    if (level === this.level && !force) return; this.level = level; this.far = level === 2;
+    for (const P of Object.values(this.part)) {
+      const lv = level === 1 && !P.mid ? 0 : level;
+      P.body.visible = P.roof.visible = P.glass.visible = P.wheel.visible = lv === 0; P.lod.visible = lv === 2;
+      if (P.mid) for (const im of Object.values(P.mid)) im.visible = lv === 1;
+    }
   }
-  flush(wheelsOn, far = false) {
-    this.setFar(far); if (far) wheelsOn = false;
+  flush(level = 0) {
+    this.setLevel(level);
     for (const m of this.dirty) {
       const P = this.part[m];
       for (const im of [P.body, P.roof, P.glass]) { im.count = P.n; im.instanceMatrix.needsUpdate = true; }
       P.lod.count = P.n;
       P.wheel.count = P.n * P.k.wheels.length; P.wheel.instanceMatrix.needsUpdate = true;
+      if (P.mid) { P.mid.body.count = P.mid.roof.count = P.mid.glass.count = P.n; P.mid.wheel.count = P.wheel.count; }
     }
     this.dirty.clear();
-    for (const P of Object.values(this.part)) P.wheel.visible = wheelsOn;
   }
   get count() { return this.rec.size; }
   setFsd(on) {
     this.fsd = on;
-    for (const P of Object.values(this.part)) for (const im of [P.body, P.roof, P.lod]) {
+    for (const P of Object.values(this.part)) for (const im of [P.body, P.roof, P.lod, ...(P.mid ? [P.mid.body, P.mid.roof] : [])]) {
       if (on && im.material !== MAT.fsd) { im.userData.ic = im.instanceColor; im.instanceColor = null; im.material = MAT.fsd; }
       else if (!on && im.material === MAT.fsd) { im.instanceColor = im.userData.ic; im.userData.ic = null; im.material = im.userData.mat0; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
     }
@@ -1515,6 +1532,7 @@ $("#rpSlider").oninput = () => seek(R.t0 + ($("#rpSlider").value / 1000) * (R.t1
 // single frame can take seconds and freeze every button. So: time each frame, step quality down while frames are
 // slow (resolution, then shadows, then frame rate), always leave the page at least half of the time, and stop
 // rendering while the 3D is not on screen.
+const BOXES = QS.has("boxes");            // opt-in low-detail cars for very weak computers
 const PERF = {
   level: 0, costs: [], fastSince: 0, paused: false, pending: false,
   LEVELS: [ { pr: PR_MAX, shadow: true, rest: 0 }, { pr: 1, shadow: true, rest: 0.5 }, { pr: 0.75, shadow: false, rest: 1 },
@@ -1562,9 +1580,10 @@ function frame(now) {
   if (src === "replay" && R.playing && R.ev.length) { R.t += dt * 1000 * +$("#rpSpeed").value; if (R.t > R.t1) { R.t = R.t1; R.playing = false; } advance(R.t); }
   stepMoving(now, dt); stepTrips(dt); stepStress(dt); trucks.step(dt);
   const dist = camera.position.distanceTo(controls.target);
-  // detailed cars only up close; overview distances (and slow computers) draw the low-detail stand-ins
+  // rendered cars (body, glass, lamps, wheels) at every distance: full detail up close, the lighter distance build of
+  // the same car further out; box stand-ins only on request (?boxes)
   const near = view === "chase" || view === "fsd" || view === "model";
-  fleet.flush(near || dist < 160, !near && (PERF.level >= 2 || dist > 320));
+  fleet.flush(near || dist < 140 ? 0 : BOXES && dist > 320 ? 2 : 1);
   updateHero(); updateCamera(dt);
   if (look === "clean") { day.follow(controls.target, dist); if (now - shadowT > 700) { shadowT = now; const cs = dist < 450; G.cars.traverse((o) => { if (o.isMesh) o.castShadow = cs; }); } }
   const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -1622,7 +1641,7 @@ function bench(n = 30) {
   for (let k = 0; k < n; k++) {
     const t0 = performance.now();
     stepMoving(t0, 1 / 60); stepTrips(1 / 60); stepStress(1 / 60);
-    fleet.flush(view === "chase" || view === "fsd" || camera.position.distanceTo(controls.target) < 160);
+    fleet.flush(view === "chase" || view === "fsd" || camera.position.distanceTo(controls.target) < 140 ? 0 : 1);
     updateHero(); camera.updateProjectionMatrix(); renderer.render(scene, camera); gl.finish();
     ts.push(performance.now() - t0);
   }
