@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-21 (5): sharp and smooth 3D (no blur, no lag)
+
+- Cause: since (4) every one of ~6,300 cars was drawn at full detail (~24M triangles), plus ~50,000 trees drawn twice (view + shadows) in one batch. Frames were so slow that the governor dropped the resolution to as low as 0.35x: the blur and grain.
+- Each car now gets its detail from its own distance to the camera: full car within 80 m, the mid build to 300 m, a new `far` build (~850 triangles, still body, glass, lamps, grille, plates, wheels) beyond. Cars outside the view are not drawn; only near cars cast shadows. The selected car is still the full hero model.
+- Trees are split into 160 m tiles so the ones outside the view and the shadow box are skipped. Every tree is still there.
+- The resolution never drops below the screen's own (1x): a slow computer gets shorter full-detail distances and a smaller shadow map instead.
+- Result (same views): 30 m 0.74M triangles (was 24M), 250 m 1.3M, 500 m 3.7M.
+
 ## 2026-12-21 (4): rendered cars at every distance
 
 - The 3D view no longer swaps parked cars for grey boxes when zoomed out or on a slow computer: every car is the rendered model (body, glass, lamps, grille, wheels) at all distances.

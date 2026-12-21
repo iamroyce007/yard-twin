@@ -202,27 +202,32 @@ export function buildWorld(w, opts = {}) {
     im.castShadow = true; out.marks.add(im);
   }
 
-  // trees: instanced, per-instance tint and scale
+  // trees: instanced, per-instance tint and scale; in 160 m tiles, each with its own bounds, so the trees outside
+  // the view (and outside the sun's shadow box) are skipped instead of drawn with the rest
   const T = w.trees || [];
   if (T.length) {
     const kit = treeKits(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
     const leaf = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 });
     const bark = new THREE.MeshStandardMaterial({ color: 0x5b4636, roughness: 1 });
-    const by = [[], [], []]; T.forEach((t) => by[t[3] % 3].push(t));
-    const trunks = new THREE.InstancedMesh(kit.trunk, bark, T.length); let ti = 0;
-    by.forEach((list, v) => {
-      if (!list.length) return;
-      const im = new THREE.InstancedMesh(kit.crown[v], leaf, list.length);
-      list.forEach((t, i) => {
-        const s = t[2], h = ((t[0] * 73.1 + t[1] * 31.7) % 1 + 1) % 1;
-        q.setFromAxisAngle(up, h * 6.283);
-        m.compose(new THREE.Vector3(t[0], 0, -t[1]), q, new THREE.Vector3(s, s * (0.9 + h * 0.25), s)); im.setMatrixAt(i, m);
-        c.setHSL(0.22 + h * 0.09, 0.34 + h * 0.18, 0.16 + h * 0.09); im.setColorAt(i, c);
-        if (v < 2) trunks.setMatrixAt(ti++, m);
+    const TILE = 160, tiles = new Map();
+    T.forEach((t) => { const k = Math.floor(t[0] / TILE) + "," + Math.floor(t[1] / TILE); if (!tiles.has(k)) tiles.set(k, []); tiles.get(k).push(t); });
+    for (const tt of tiles.values()) {
+      const by = [[], [], []]; tt.forEach((t) => by[t[3] % 3].push(t));
+      const trunks = new THREE.InstancedMesh(kit.trunk, bark, tt.length); let ti = 0;
+      by.forEach((list, v) => {
+        if (!list.length) return;
+        const im = new THREE.InstancedMesh(kit.crown[v], leaf, list.length);
+        list.forEach((t, i) => {
+          const s = t[2], h = ((t[0] * 73.1 + t[1] * 31.7) % 1 + 1) % 1;
+          q.setFromAxisAngle(up, h * 6.283);
+          m.compose(new THREE.Vector3(t[0], 0, -t[1]), q, new THREE.Vector3(s, s * (0.9 + h * 0.25), s)); im.setMatrixAt(i, m);
+          c.setHSL(0.22 + h * 0.09, 0.34 + h * 0.18, 0.16 + h * 0.09); im.setColorAt(i, c);
+          if (v < 2) trunks.setMatrixAt(ti++, m);
+        });
+        im.computeBoundingSphere(); im.castShadow = true; im.receiveShadow = true; out.trees.add(im);
       });
-      im.castShadow = true; im.receiveShadow = true; out.trees.add(im);
-    });
-    trunks.count = ti; trunks.castShadow = true; out.trees.add(trunks);
+      trunks.count = ti; if (ti) { trunks.computeBoundingSphere(); trunks.castShadow = true; out.trees.add(trunks); }
+    }
   }
   // the scene's room environment is tuned for car paint; on the world it would wash out the sun shadows
   root.traverse((o) => { if (o.material && "envMapIntensity" in o.material) o.material.envMapIntensity = 0.25; });

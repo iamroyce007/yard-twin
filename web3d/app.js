@@ -23,6 +23,7 @@ const QS = new URLSearchParams(location.search);
 const EMBED = QS.has("embed");          // inside the one-page app: no chrome, driven by postMessage
 let look = QS.get("look") === "photo" ? "photo" : "clean";   // clean = reconstructed world (default), photo = imagery drape
 if (EMBED) document.body.classList.add("embed");
+const BOXES = QS.has("boxes");            // opt-in: box stand-ins for the far cars, for very weak computers
 
 // ------------------------------------------------------------------ renderer, scene
 const canvas = $("#c");
@@ -96,10 +97,11 @@ const KIT = {};
 // Cars are built procedurally (carbuild.js) from each model's real size, traced plan and measured side profile:
 // crisp lofted bodies, glass, lamps, grille, cladding and alloy wheels. ?oldcars keeps the earlier traced meshes.
 function carKit(name, m) {
-  const f = buildCar(name, m, "fleet"), h = buildCar(name, m, "hero"), d = buildCar(name, m, "mid");
+  const f = buildCar(name, m, "fleet"), h = buildCar(name, m, "hero"), d = buildCar(name, m, "mid"), fa = buildCar(name, m, "far");
   return { name, dims: m.dims_m, wheels: f.wheels, r: f.r, body: f.body, roof: f.roof, glass: f.glass, glassMat: MAT.trim, wheel: f.wheel,
     hero: { body: h.body, roof: h.roof, glass: h.glass, wheel: h.wheel },
-    mid: { body: d.body, roof: d.roof, glass: d.glass, wheel: d.wheel } };
+    mid: { body: d.body, roof: d.roof, glass: d.glass, wheel: d.wheel },
+    far: { body: fa.body, roof: fa.roof, glass: fa.glass, wheel: fa.wheel } };
 }
 function buildKit() {
   if (!QS.has("oldcars")) {
@@ -305,6 +307,8 @@ const MAT = {
 };
 
 // ------------------------------------------------------------------ fleet: dense instancing per model
+const _pm = new THREE.Matrix4(), _frus = new THREE.Frustum(), _sph = new THREE.Sphere(new THREE.Vector3(), 3.5);
+const icOf = (im) => im.instanceColor || im.userData.ic;    // paint colours (kept aside while the FSD view greys the cars)
 const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, "YXZ"), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _c = new THREE.Color();
 function paintHex(name, model) { if (!name) return assets.default_colour; if (name.startsWith("#")) return name; return assets.colours_by_model?.[model]?.[name] || assets.colours[name] || assets.default_colour; }
 function roofHex(paint, model) { if (!paint || !paint.endsWith("dual-tone")) return paintHex(paint, model); return assets.roof_by_model?.[model]?.[paint] || assets.roof_colours[paint] || assets.roof_fallback; }
@@ -324,8 +328,8 @@ function lodPhotoMat(k) { return new THREE.MeshStandardMaterial({ color: k.bodyM
 
 class Fleet {
   constructor(group) {
-    this.far = false; this.level = 0;
-    this.part = {}; this.rec = new Map(); this.moving = new Set(); this.dirty = new Set(); this.hidden = null; this.group = group;
+    this.R = [80, 300]; this.regroupAll = true; this.lastPm = new Float32Array(16); this.lastRegroup = 0;
+    this.part = {}; this.rec = new Map(); this.moving = new Set(); this.dirty = new Set(); this._hidden = null; this.group = group;
     for (const name of Object.keys(KIT)) if (!KIT[name].photo) this.partFor(name);
   }
   // one instanced set per kit; photo-textured kits (one per model + paint) are made when first needed and grow
@@ -334,37 +338,34 @@ class Fleet {
     const k = KIT[pk]; P = this.part[pk] = { k, n: 0, keys: [], cap: 0 };
     this.build(P, k.photo ? 128 : CAP); return P;
   }
+  // Per-car detail by distance (each car on its own, every frame the camera moves): within R[0] of the camera the
+  // full car, within R[1] the "mid" build, beyond that the "far" build: all three are the same rendered car (paint,
+  // glass, lamps, wheels), the further ones with fewer sections and the parts too small to see at that distance left
+  // out. Cars outside the view are not drawn at all; only the near cars cast shadows. The record of every car (its
+  // matrices and paint) lives in plain arrays (P.M, P.WM, P.CB, P.CR); the three bands are compact copies of the
+  // cars in view, rebuilt in regroup().
   build(P, cap) {
-    const k = P.k, old = P.body ? { body: P.body, roof: P.roof, glass: P.glass, wheel: P.wheel } : null;
-    const mk = (g, mat, n, colour, prev, stride) => { const im = new THREE.InstancedMesh(g, mat, n); im.count = prev ? prev.count : 0; im.frustumCulled = false;
-      im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); if (colour) im.setColorAt(0, _c.set(0xffffff));
-      if (prev) { im.instanceMatrix.array.set(prev.instanceMatrix.array.subarray(0, P.cap * stride * 16));
-        if (colour && prev.instanceColor) im.instanceColor.array.set(prev.instanceColor.array.subarray(0, P.cap * 3));
-        im.visible = prev.visible; this.group.remove(prev); prev.dispose(); }
+    const k = P.k, WN = k.wheels.length, grow = (a, n) => { const b = new Float32Array(n); if (a) b.set(a.subarray(0, Math.min(a.length, n))); return b; };
+    P.M = grow(P.M, cap * 16); P.WM = grow(P.WM, cap * WN * 16); P.CB = grow(P.CB, cap * 3); P.CR = grow(P.CR, cap * 3);
+    if (!P.bi || P.bi.length < cap) { P.bi = new Int8Array(cap).fill(-1); P.bj = new Int32Array(cap); }
+    const pm = k.photo ? k.bodyMat : k.paintMat || MAT.paint, gm = k.glassMat || MAT.glass;
+    const mk = (g, mat, n, colour, im0) => { const im = new THREE.InstancedMesh(g, mat, n); im.count = 0; im.frustumCulled = false;
+      if (im0) im.instanceMatrix = im0.instanceMatrix; else im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      if (colour) { im.setColorAt(0, _c.set(0xffffff)); im.instanceColor.setUsage(THREE.DynamicDrawUsage); }
       im.userData.mat0 = mat; this.group.add(im); return im; };
-    const pm = k.photo ? k.bodyMat : k.paintMat || MAT.paint;
-    Object.assign(P, { body: mk(k.body, pm, cap, !k.photo, old?.body, 1), roof: mk(k.roof, pm, cap, !k.photo, old?.roof, 1),
-      glass: mk(k.glass, k.glassMat || MAT.glass, cap, false, old?.glass, 1), wheel: mk(k.wheel, MAT.wheel, cap * 4, false, old?.wheel, 4) });
-    // low-detail stand-in (~24 triangles instead of ~1,800): same instance matrices and paint as the body
-    if (P.lod) { this.group.remove(P.lod); P.lod.dispose(); }
-    const lod = new THREE.InstancedMesh(lodGeom(k), k.photo ? lodPhotoMat(k) : MAT.lod, cap);
-    lod.instanceMatrix = P.body.instanceMatrix; if (P.body.instanceColor) lod.instanceColor = P.body.instanceColor;
-    lod.count = P.body.count; lod.frustumCulled = false; lod.visible = this.far; lod.userData.mat0 = lod.material;
-    this.group.add(lod); P.lod = lod;
-    // distance car (carbuild "mid", ~1,200 triangles): the same rendered car with fewer sections, sharing the
-    // instance matrices and paint of the full one, so switching level is only a visibility change
-    if (P.mid) for (const im of Object.values(P.mid)) { this.group.remove(im); im.dispose(); }
-    P.mid = null;
-    if (k.mid) {
-      const share = (g, mat, src) => { const im = new THREE.InstancedMesh(g, mat, src.instanceMatrix.count);
-        im.instanceMatrix = src.instanceMatrix; if (src.instanceColor) im.instanceColor = src.instanceColor;
-        im.count = src.count; im.frustumCulled = false; im.visible = this.level === 1; im.userData.mat0 = mat; this.group.add(im); return im; };
-      P.mid = { body: share(k.mid.body, pm, P.body), roof: share(k.mid.roof, pm, P.roof), glass: share(k.mid.glass, k.glassMat || MAT.glass, P.glass),
-                wheel: share(k.mid.wheel, MAT.wheel, P.wheel) };
-    }
-    if (this.level) this.setLevel(this.level, true);
-    P.cap = cap; if (this.fsd) this.setFsd(true);
+    if (P.band) for (const B of P.band) for (const im of [B.body, B.roof, B.glass, B.wheel]) { this.group.remove(im); im.dispose(); }
+    const full = k, mid = k.mid || full, far = k.far || mid;
+    P.band = [full, mid, far].map((G, b) => {
+      const box = BOXES && b === 2, body = mk(box ? lodGeom(k) : G.body, box ? (k.photo ? lodPhotoMat(k) : MAT.lod) : pm, cap, !k.photo);
+      const B = { body, roof: mk(G.roof, pm, cap, !k.photo, body), glass: mk(G.glass, gm, cap, false, body), wheel: mk(G.wheel, MAT.wheel, cap * WN, false), n: 0, box };
+      for (const im of [B.body, B.roof, B.glass, B.wheel]) { im.castShadow = b === 0; im.userData.band = b; }
+      return B;
+    });
+    P.cap = cap; this.regroupAll = true; if (this.fsd) this.setFsd(true);
   }
+  // the car drawn as the hero (selected) is left out of the fleet
+  get hidden() { return this._hidden; }
+  set hidden(v) { if (v !== this._hidden) { this._hidden = v; this.regroupAll = true; } }
   model(m) { return KIT[m] ? m : GENERIC; }
   // kit for a car: the photo-fitted model in that exact paint if there is one, else the traced shape tinted to the paint
   kitKey(model, colour) { const c = PHOTO.models[model]?.colours?.[colour]; return c && KIT[model + "|" + c] ? model + "|" + c : model; }
@@ -381,7 +382,7 @@ class Fleet {
             fx: d.x, fy: d.y, fh: d.h || 0, tx: d.x, ty: d.y, th: d.h || 0, t0: 0, dur: 0, last: 0 };
       P.keys[r.i] = key; this.rec.set(key, r); if (keep && keep.dur) this.moving.add(key);
       this.colour(r, d.colour ?? null, d.roof);
-      this.write(r);
+      this.write(r); this.regroupAll = true;
     } else if (d.colour !== undefined && d.colour !== r.colour) this.colour(r, d.colour, d.roof);
     if (d.info) Object.assign(r.info, d.info);
     return r;
@@ -391,8 +392,11 @@ class Fleet {
     const hex = r.model === GENERIC && !paint ? "#8a929b" : paintHex(paint, r.model);
     r.hex = hex; r.roofHex = roofHex(paint, r.model);
     if (P.k.photo) return;                 // the texture is the paint
-    P.body.setColorAt(r.i, _c.set(hex)); P.roof.setColorAt(r.i, _c.set(r.roofHex));
-    P.body.instanceColor.needsUpdate = P.roof.instanceColor.needsUpdate = true;
+    _c.set(hex).toArray(P.CB, r.i * 3); _c.set(r.roofHex).toArray(P.CR, r.i * 3);
+    const b = P.bi[r.i];
+    if (b >= 0) { const B = P.band[b], j = P.bj[r.i], cb = icOf(B.body), cr = icOf(B.roof);
+      cb.array.set(P.CB.subarray(r.i * 3, r.i * 3 + 3), j * 3); cr.array.set(P.CR.subarray(r.i * 3, r.i * 3 + 3), j * 3);
+      cb.needsUpdate = cr.needsUpdate = true; }
   }
   // target position from the live feed: interpolate from where the car is drawn now
   target(r, x, y, h, dur) {
@@ -402,67 +406,93 @@ class Fleet {
     r.last = now;
   }
   write(r) {
-    const P = this.part[r.pk], i = r.i, a = -r.h * Math.PI / 180;
+    const P = this.part[r.pk], i = r.i, a = -r.h * Math.PI / 180, A = P.M, o = i * 16;
     const hide = this.hidden === r.key;
     if (r.roll || r.pitch) {
       _e.set(-r.pitch * Math.PI / 180, a, r.roll * Math.PI / 180); _q.setFromEuler(_e);
       _m4.compose(_p.set(r.x, r.z || 0, -r.y), _q, hide ? _s.set(0, 0, 0) : _s.set(1, 1, 1));
-      _m4.toArray(P.body.instanceMatrix.array, i * 16);
+      _m4.toArray(A, o);
     } else {
-      const ca = Math.cos(a), sa = Math.sin(a), A = P.body.instanceMatrix.array, o = i * 16, k = hide ? 0 : 1;
+      const ca = Math.cos(a), sa = Math.sin(a), k = hide ? 0 : 1;
       A[o] = ca * k; A[o + 1] = 0; A[o + 2] = -sa * k; A[o + 3] = 0; A[o + 4] = 0; A[o + 5] = k; A[o + 6] = 0; A[o + 7] = 0;
       A[o + 8] = sa * k; A[o + 9] = 0; A[o + 10] = ca * k; A[o + 11] = 0; A[o + 12] = r.x; A[o + 13] = r.z || 0; A[o + 14] = -r.y; A[o + 15] = 1;
     }
-    P.roof.instanceMatrix.array.set(P.body.instanceMatrix.array.subarray(i * 16, i * 16 + 16), i * 16);
-    P.glass.instanceMatrix.array.set(P.body.instanceMatrix.array.subarray(i * 16, i * 16 + 16), i * 16);
     // wheels: car yaw (+ steer on the front pair) then spin about the axle
-    const W = P.wheel.instanceMatrix.array, ca = Math.cos(a), sa = Math.sin(a), sb = Math.sin(-r.spin), cb = Math.cos(-r.spin), k = hide ? 0 : 1;
+    const WN = P.k.wheels.length, W = P.WM, ca = Math.cos(a), sa = Math.sin(a), sb = Math.sin(-r.spin), cb = Math.cos(-r.spin), k = hide ? 0 : 1;
     P.k.wheels.forEach((w, q) => {
-      const A2 = a + (w[2] < 0 ? r.steer * Math.PI / 180 : 0), cA = Math.cos(A2), sA = Math.sin(A2), o = (i * 4 + q) * 16;
+      const A2 = a + (w[2] < 0 ? r.steer * Math.PI / 180 : 0), cA = Math.cos(A2), sA = Math.sin(A2), o = (i * WN + q) * 16;
       W[o] = cA * k; W[o + 1] = 0; W[o + 2] = -sA * k; W[o + 3] = 0;
       W[o + 4] = sA * sb * k; W[o + 5] = cb * k; W[o + 6] = cA * sb * k; W[o + 7] = 0;
       W[o + 8] = sA * cb * k; W[o + 9] = -sb * k; W[o + 10] = cA * cb * k; W[o + 11] = 0;
       W[o + 12] = r.x + ca * w[0] + sa * w[2]; W[o + 13] = w[1] + (r.z || 0) + (r.pitch ? w[2] * Math.sin(r.pitch * Math.PI / 180) : 0); W[o + 14] = -r.y - (-sa * w[0] + ca * w[2]); W[o + 15] = 1;
     });
-    this.dirty.add(r.pk);
+    // a car already drawn: update its copy in its band at once (a car that has moved into view or to another
+    // distance band is picked up by the next regroup)
+    const b = P.bi[i];
+    if (b >= 0) { const B = P.band[b], j = P.bj[i];
+      B.body.instanceMatrix.array.set(A.subarray(o, o + 16), j * 16);
+      B.wheel.instanceMatrix.array.set(W.subarray(i * WN * 16, (i + 1) * WN * 16), j * WN * 16);
+      B.dirty = true; }
   }
   remove(key) {
     const r = this.rec.get(key); if (!r) return;
-    const P = this.part[r.pk], last = P.n - 1;
-    if (r.i !== last) {        // move the last instance into the hole
+    const P = this.part[r.pk], last = P.n - 1, WN = P.k.wheels.length;
+    if (r.i !== last) {        // move the last car into the hole
       const lk = P.keys[last], lr = this.rec.get(lk);
-      for (const m of [P.body, P.roof, P.glass]) m.instanceMatrix.array.copyWithin(r.i * 16, last * 16, last * 16 + 16);
-      P.wheel.instanceMatrix.array.copyWithin(r.i * 64, last * 64, last * 64 + 64);
-      for (const m of [P.body, P.roof]) if (m.instanceColor) { m.instanceColor.array.copyWithin(r.i * 3, last * 3, last * 3 + 3); m.instanceColor.needsUpdate = true; }
+      P.M.copyWithin(r.i * 16, last * 16, last * 16 + 16);
+      P.WM.copyWithin(r.i * WN * 16, last * WN * 16, (last + 1) * WN * 16);
+      P.CB.copyWithin(r.i * 3, last * 3, last * 3 + 3); P.CR.copyWithin(r.i * 3, last * 3, last * 3 + 3);
       lr.i = r.i; P.keys[r.i] = lk;
     }
-    P.n--; P.keys.length = P.n; this.rec.delete(key); this.moving.delete(key); this.dirty.add(r.pk);
+    P.n--; P.keys.length = P.n; this.rec.delete(key); this.moving.delete(key); this.regroupAll = true;
   }
-  clear() { for (const P of Object.values(this.part)) P.n = 0, P.keys = []; this.rec.clear(); this.moving.clear(); Object.keys(this.part).forEach((m) => this.dirty.add(m)); }
-  // level 0: full cars, 1: the distance cars (still rendered cars, fewer triangles), 2: box stand-ins (?boxes only)
-  setLevel(level, force = false) {
-    if (level === this.level && !force) return; this.level = level; this.far = level === 2;
+  clear() { for (const P of Object.values(this.part)) P.n = 0, P.keys = []; this.rec.clear(); this.moving.clear(); this.regroupAll = true; }
+  // detail radii (m) for the near (full) and mid bands; set by the frame loop from the view and the speed of the computer
+  setRadii(r0, r1) { if (r0 !== this.R[0] || r1 !== this.R[1]) { this.R = [r0, r1]; this.regroupAll = true; } }
+  // compact the cars in view into the three bands; only when the camera, the radii or the set of cars changed
+  // (moving cars update their own copies in write()), and at least every second so moving cars change band
+  flush(cam) {
+    const now = performance.now();
+    cam.updateMatrixWorld(); _pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+    let moved = false; const e = _pm.elements, l = this.lastPm;
+    for (let q = 0; q < 16; q++) if (Math.abs(e[q] - l[q]) > 1e-5) { moved = true; break; }
+    if (moved || this.regroupAll || this.dirty.size || now - this.lastRegroup > 1000) { l.set(e); this.regroup(cam); this.lastRegroup = now; }
+    else for (const P of Object.values(this.part)) for (const B of P.band) if (B.dirty) {
+      B.body.instanceMatrix.needsUpdate = B.wheel.instanceMatrix.needsUpdate = true; B.dirty = false; }
+    this.regroupAll = false; this.dirty.clear();
+  }
+  regroup(cam) {
+    _frus.setFromProjectionMatrix(_pm);
+    const cx = cam.position.x, cy = cam.position.y, cz = cam.position.z, R0 = this.R[0] * this.R[0], R1 = this.R[1] * this.R[1];
+    const hidden = this.hidden && this.rec.get(this.hidden);
     for (const P of Object.values(this.part)) {
-      const lv = level === 1 && !P.mid ? 0 : level;
-      P.body.visible = P.roof.visible = P.glass.visible = P.wheel.visible = lv === 0; P.lod.visible = lv === 2;
-      if (P.mid) for (const im of Object.values(P.mid)) im.visible = lv === 1;
+      const WN = P.k.wheels.length, M = P.M, W = P.WM, bands = P.band, col = !P.k.photo;
+      for (const B of bands) B.n = 0;
+      for (let i = 0; i < P.n; i++) {
+        const o = i * 16, x = M[o + 12], y = M[o + 13], z = M[o + 14];
+        if (hidden && this.part[hidden.pk] === P && hidden.i === i) { P.bi[i] = -1; continue; }
+        _sph.center.set(x, y + 0.8, z);
+        const d2 = (x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2;
+        if (d2 > 900 && !_frus.intersectsSphere(_sph)) { P.bi[i] = -1; continue; }    // out of view (cars within 30 m kept for their shadows)
+        const b = d2 < R0 ? 0 : d2 < R1 ? 1 : 2, B = bands[b], j = B.n++;
+        P.bi[i] = b; P.bj[i] = j;
+        B.body.instanceMatrix.array.set(M.subarray(o, o + 16), j * 16);
+        B.wheel.instanceMatrix.array.set(W.subarray(i * WN * 16, (i + 1) * WN * 16), j * WN * 16);
+        if (col) { icOf(B.body).array.set(P.CB.subarray(i * 3, i * 3 + 3), j * 3); icOf(B.roof).array.set(P.CR.subarray(i * 3, i * 3 + 3), j * 3); }
+      }
+      for (const B of bands) {
+        B.body.count = B.roof.count = B.glass.count = B.n; B.wheel.count = B.box ? 0 : B.n * WN;
+        if (B.box) B.roof.count = B.glass.count = 0;
+        B.body.instanceMatrix.needsUpdate = B.wheel.instanceMatrix.needsUpdate = true;
+        if (col) icOf(B.body).needsUpdate = icOf(B.roof).needsUpdate = true;
+        B.dirty = false;
+      }
     }
-  }
-  flush(level = 0) {
-    this.setLevel(level);
-    for (const m of this.dirty) {
-      const P = this.part[m];
-      for (const im of [P.body, P.roof, P.glass]) { im.count = P.n; im.instanceMatrix.needsUpdate = true; }
-      P.lod.count = P.n;
-      P.wheel.count = P.n * P.k.wheels.length; P.wheel.instanceMatrix.needsUpdate = true;
-      if (P.mid) { P.mid.body.count = P.mid.roof.count = P.mid.glass.count = P.n; P.mid.wheel.count = P.wheel.count; }
-    }
-    this.dirty.clear();
   }
   get count() { return this.rec.size; }
   setFsd(on) {
     this.fsd = on;
-    for (const P of Object.values(this.part)) for (const im of [P.body, P.roof, P.lod, ...(P.mid ? [P.mid.body, P.mid.roof] : [])]) {
+    for (const P of Object.values(this.part)) for (const B of P.band) for (const im of [B.body, B.roof]) {
       if (on && im.material !== MAT.fsd) { im.userData.ic = im.instanceColor; im.instanceColor = null; im.material = MAT.fsd; }
       else if (!on && im.material === MAT.fsd) { im.instanceColor = im.userData.ic; im.userData.ic = null; im.material = im.userData.mat0; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
     }
@@ -1532,15 +1562,17 @@ $("#rpSlider").oninput = () => seek(R.t0 + ($("#rpSlider").value / 1000) * (R.t1
 // single frame can take seconds and freeze every button. So: time each frame, step quality down while frames are
 // slow (resolution, then shadows, then frame rate), always leave the page at least half of the time, and stop
 // rendering while the 3D is not on screen.
-const BOXES = QS.has("boxes");            // opt-in low-detail cars for very weak computers
 const PERF = {
   level: 0, costs: [], fastSince: 0, paused: false, pending: false,
-  LEVELS: [ { pr: PR_MAX, shadow: true, rest: 0 }, { pr: 1, shadow: true, rest: 0.5 }, { pr: 0.75, shadow: false, rest: 1 },
-            { pr: 0.5, shadow: false, rest: 2 }, { pr: 0.35, shadow: false, rest: 4 } ],
+  // the picture stays sharp (never below the screen's own resolution, 1x): a slow computer gets the full-detail
+  // cars over a shorter distance, a smaller shadow map and more rest for the page instead
+  LEVELS: [ { pr: PR_MAX, shadow: 4096, r: [80, 300], rest: 0 }, { pr: Math.min(PR_MAX, 1.25), shadow: 2048, r: [65, 240], rest: 0.5 },
+            { pr: 1, shadow: 2048, r: [50, 190], rest: 1 }, { pr: 1, shadow: 1024, r: [40, 150], rest: 2 }, { pr: 1, shadow: 0, r: [30, 120], rest: 3 } ],
   apply() {
     const L = this.LEVELS[this.level];
     pr = Math.min(pr, L.pr); PR_MAX = L.pr; renderer.setPixelRatio(pr = L.pr);
-    day.sun.castShadow = L.shadow;           // light-state change makes three.js rebuild the shaders without shadows
+    day.sun.castShadow = !!L.shadow;         // light-state change makes three.js rebuild the shaders without shadows
+    if (L.shadow && day.sun.shadow.mapSize.x !== L.shadow) { day.sun.shadow.mapSize.set(L.shadow, L.shadow); if (day.sun.shadow.map) { day.sun.shadow.map.dispose(); day.sun.shadow.map = null; } }
     post({ type: "perf", level: this.level, max: this.LEVELS.length - 1 });
   },
   // real cost of the previous frame: time since it started, minus the rest we gave the page
@@ -1575,17 +1607,17 @@ function frame(now) {
   const cost = PERF.gap(performance.now());
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   fpsAcc += dt; fpsN++; if (fpsAcc > 0.5) { fps = fpsN / fpsAcc; fpsAcc = fpsN = 0;
-    const want = fps < 50 ? Math.max(0.75 * PR_MAX, pr - 0.25) : (fps > 58 ? Math.min(PR_MAX, pr + 0.25) : pr);
+    const want = fps < 50 ? Math.max(Math.min(PR_MAX, 1), pr - 0.25) : (fps > 58 ? Math.min(PR_MAX, pr + 0.25) : pr);
     if (want !== pr) { pr = want; renderer.setPixelRatio(pr); } }
   if (src === "replay" && R.playing && R.ev.length) { R.t += dt * 1000 * +$("#rpSpeed").value; if (R.t > R.t1) { R.t = R.t1; R.playing = false; } advance(R.t); }
   stepMoving(now, dt); stepTrips(dt); stepStress(dt); trucks.step(dt);
   const dist = camera.position.distanceTo(controls.target);
   // rendered cars (body, glass, lamps, wheels) at every distance: full detail up close, the lighter distance build of
   // the same car further out; box stand-ins only on request (?boxes)
-  const near = view === "chase" || view === "fsd" || view === "model";
-  fleet.flush(near || dist < 140 ? 0 : BOXES && dist > 320 ? 2 : 1);
+  const RL = PERF.LEVELS[PERF.level].r;
+  fleet.setRadii(RL[0], RL[1]);
   updateHero(); updateCamera(dt);
-  if (look === "clean") { day.follow(controls.target, dist); if (now - shadowT > 700) { shadowT = now; const cs = dist < 450; G.cars.traverse((o) => { if (o.isMesh) o.castShadow = cs; }); } }
+  if (look === "clean") { day.follow(controls.target, dist); if (now - shadowT > 700) { shadowT = now; const cs = dist < 450; G.cars.traverse((o) => { if (o.isMesh && o.userData.band === undefined) o.castShadow = cs; }); } }
   const w = canvas.clientWidth, h = canvas.clientHeight;
   if (view === "2d") map2d.draw();
   else {
@@ -1597,6 +1629,7 @@ function frame(now) {
     } else {
       camera.aspect = w / h; camera.updateProjectionMatrix();
       if (controls.enabled) controls.update();
+      fleet.flush(camera);
       renderer.render(scene, camera);
     }
   }
@@ -1641,8 +1674,7 @@ function bench(n = 30) {
   for (let k = 0; k < n; k++) {
     const t0 = performance.now();
     stepMoving(t0, 1 / 60); stepTrips(1 / 60); stepStress(1 / 60);
-    fleet.flush(view === "chase" || view === "fsd" || camera.position.distanceTo(controls.target) < 140 ? 0 : 1);
-    updateHero(); camera.updateProjectionMatrix(); renderer.render(scene, camera); gl.finish();
+    updateHero(); camera.updateProjectionMatrix(); fleet.regroupAll = true; fleet.flush(camera); renderer.render(scene, camera); gl.finish();
     ts.push(performance.now() - t0);
   }
   ts.sort((a, b) => a - b);
