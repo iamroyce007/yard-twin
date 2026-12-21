@@ -417,8 +417,14 @@ def trajectory(G, leg: Leg, P: dict, t0: float = 0.0) -> Trajectory:
         if run["gear"] == "F" and G.graph.get("slot_obs"):
             c = _centre(G, run["pts"], P.get("width_m", 1.8) / 2)
             if c is not run["pts"]:
-                # speed limit per new segment: the slowest of the original run (aisles are one speed)
-                run = dict(run, pts=c, lim=[min(run["lim"])] * (len(c) - 1))
+                # speed limit per new segment: the limit of the original segment at the same distance along the
+                # run (the centred points are evenly spaced along it). Not the slowest of the whole run: a run
+                # that starts on a 5 km/h slot access would otherwise be driven at 5 km/h all the way.
+                P0 = np.asarray(run["pts"], float)
+                cum = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(P0, axis=0).T))])
+                ss = np.linspace(0.0, cum[-1], len(c))
+                k = np.clip(np.searchsorted(cum, (ss[:-1] + ss[1:]) / 2, side="right") - 1, 0, len(run["lim"]) - 1)
+                run = dict(run, pts=c, lim=[run["lim"][q] for q in k])
         pts, lim = _simplify(run["pts"], run["lim"])
         if len(pts) < 2:
             continue

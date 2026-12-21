@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-21 (6): route estimate: validated distance, time to reach, arrival time
+
+- `/route` returns an `estimate` (twin/eta.py): distance validated three ways (re-measured path, straight line, distance-shortest on the lanes), 8 checks on the drive, time to reach as P50 with a P10-P90 range from 500 simulated drives (driver pace, giving way at junctions, live cars on the route, gear changes, getting going, handover / parking), and the arrival time on the yard clock. Shown in Simulate a drive and Route planner; the chase HUD counts down distance and time to go.
+- Fixed: drives were planned at 5 km/h all the way (a centred run took the slot-access limit for its whole length). Each part now keeps its own lane limit: typical drives ~2.2x faster, also in the simulation.
+- `python -m twin.eta --n 300`: 300/300 routes pass every distance and speed check; 10 cross another bay along the lanes. 630 bays have a lane drawn through or within 0.5 m of them (data/twin/lane_conflicts.json), a layout decision. Method, sources and results: docs/ETA.md.
+
 ## 2026-12-21 (5): sharp and smooth 3D (no blur, no lag)
 
 - Cause: since (4) every one of ~6,300 cars was drawn at full detail (~24M triangles), plus ~50,000 trees drawn twice (view + shadows) in one batch. Frames were so slow that the governor dropped the resolution to as low as 0.35x: the blur and grain.

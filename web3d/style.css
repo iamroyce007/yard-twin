@@ -133,3 +133,11 @@ body.embed, body.embed html { overflow: hidden !important; }
 body.embed main { flex-direction: row !important; height: 100vh !important; }
 body.embed #stage { height: 100% !important; flex: 1 !important; }
 body.embed #views, body.embed #toast { display: none !important; }
+/* route estimate (twin/eta.py) */
+.est { margin: 6px 0 8px; }
+.est-eta { font-size: 15px; margin-bottom: 2px; }
+.est-eta b { color: var(--accent); }
+.est table { width: 100%; margin: 6px 0 4px; }
+.est details { margin-top: 4px; }
+.est details > div { margin: 3px 0; }
+.okc { color: var(--ok); } .warnc { color: var(--warn); }

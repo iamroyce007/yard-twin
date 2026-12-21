@@ -866,7 +866,8 @@ function startTrips(list, rate = 1) {
     const r = fleet.set(key, { model: tr.model || GENERIC, x: s0[F.e], y: s0[F.n], h: s0[F.h], colour: paint, info: { status: "route", from: tr.frm || tr.slot, to: tr.to } });
     if (!r) return;
     r.trip = true; fleet.moving.add(key);
-    trips.push({ key, tr, F, i: 0 });
+    const cum = [0]; for (let k = 1; k < tr.samples.length; k++) cum.push(cum[k - 1] + Math.hypot(tr.samples[k][F.e] - tr.samples[k - 1][F.e], tr.samples[k][F.n] - tr.samples[k - 1][F.n]));
+    trips.push({ key, tr, F, i: 0, cum });
   });
   tripClock = 0; tripRate = rate;
 }
@@ -1224,7 +1225,7 @@ $("#rPlan").onclick = async () => {
     const d = await j("/route?" + q); lastRoute = d; showRoute(d);
     const F = Object.fromEntries(d.fields.map((k, i) => [k, i]));
     const vmax = Math.max(...d.samples.map((s) => Math.abs(s[F.v]))), smax = Math.max(...d.samples.map((s) => Math.abs(s[F.steer]))), lat = Math.max(...d.samples.map((s) => Math.abs(s[F.a_lat])));
-    $("#rOut").innerHTML = `<table class="t"><tr><th>Length</th><td class="num">${d.length_m.toFixed(0)} m</td><th>Time</th><td class="num">${fmtS(d.duration_s)}</td></tr>
+    $("#rOut").innerHTML = estHTML(d) + `<table class="t"><tr><th>Length</th><td class="num">${d.length_m.toFixed(0)} m</td><th>Drive time</th><td class="num">${fmtS(d.duration_s)}</td></tr>
       <tr><th>Top speed</th><td class="num">${(vmax * 3.6).toFixed(1)} km/h</td><th>Gear changes</th><td class="num">${d.cusps}</td></tr>
       <tr><th>Max steer</th><td class="num">${smax.toFixed(0)}°</td><th>Max a_lat</th><td class="num">${lat.toFixed(2)} m/s²</td></tr></table>
       ${d.flags.map((x) => `<div class="flag">⚠ ${esc(x)}</div>`).join("")}`;
@@ -1352,7 +1353,7 @@ const SP = {
       startTrips([{ ...d, model: r.model, paint: r.colour }], this.rate);
       select("route:0"); setView("chase"); $("#spStop").disabled = false;
       const dest = $(`#spDest [data-to="${this.to}"]`).textContent;
-      this.out(`<b>${esc(vin.slice(-6))}</b> → ${esc(dest)}: <b>${d.length_m.toFixed(0)} m</b>, ${fmtS(d.duration_s)} at real speed, top ${(vmax * 3.6).toFixed(0)} km/h, ${d.cusps} reversing${d.cusps === 1 ? "" : "s"}`
+      this.out(`<b>${esc(vin.slice(-6))}</b> → ${esc(dest)}: <b>${d.length_m.toFixed(0)} m</b>, ${fmtS(d.duration_s)} driving, top ${(vmax * 3.6).toFixed(0)} km/h, ${d.cusps} reversing${d.cusps === 1 ? "" : "s"}` + estHTML(d)
         + (d.flags.length ? `<details><summary class="flag">⚠ ${d.flags.length} note${d.flags.length > 1 ? "s" : ""} on this route</summary>${d.flags.map((x) => `<div class="small">${esc(x)}</div>`).join("")}</details>` : ""));
     } catch (e) { this.out(`<span class="flag">Could not plan this drive: ${esc(e.message)}</span>`); }
     finally { btn.disabled = false; this.sync(); }
@@ -1370,6 +1371,31 @@ const SP = {
   },
 };
 function fmtS(s) { return s >= 60 ? `${Math.floor(s / 60)} min ${Math.round(s % 60)} s` : `${s.toFixed(0)} s`; }
+const fmtM = (m) => m >= 1000 ? `${(m / 1000).toFixed(2)} km` : `${m.toFixed(0)} m`;
+const clock = (iso) => iso ? iso.slice(11, 19) : "";
+// route estimate (twin/eta.py): validated distance, time to reach with its likely range, arrival time, checks
+function estHTML(d) {
+  const e = d.estimate; if (!e) return "";
+  const D = e.distance, T = e.time, X = e.traffic, bad = e.checks.filter((c) => c.level === "fail"), warn = e.checks.filter((c) => c.level === "warn");
+  const endName = T.end === "handover" ? "hand over at the bay" : T.end === "park" ? "park in the slot" : "";
+  const traffic = Math.max(0, T.p50_s - T.no_traffic_s);
+  return `<div class="est">
+    <div class="est-eta">Arrives <b>${e.eta ? clock(e.eta.p50) : fmtS(T.p50_s)}</b> <span class="muted">in about <b>${fmtS(T.p50_s)}</b></span></div>
+    <div class="small muted">likely between ${fmtS(T.p10_s)} and ${fmtS(T.p90_s)}${e.eta ? ` (${clock(e.eta.p10)}–${clock(e.eta.p90)}, yard clock)` : ""}</div>
+    <table class="t">
+      <tr><th>Distance</th><td class="num"><b>${fmtM(D.route_m)}</b> ${bad.some((c) => /distance|straight|shortest/.test(c.name)) ? "⚠" : "✓"}</td>
+          <th>Straight line</th><td class="num">${fmtM(D.straight_m)}</td></tr>
+      <tr><th>Shortest on lanes</th><td class="num">${D.shortest_on_lanes_m != null ? fmtM(D.shortest_on_lanes_m) : "–"}</td><th>Avg speed</th><td class="num">${T.avg_speed_kmh} km/h</td></tr>
+      <tr><th>Driving</th><td class="num">${fmtS(T.drive_s)}</td><th>Getting going</th><td class="num">${fmtS(T.start_s)}</td></tr>
+      <tr><th>${endName ? endName[0].toUpperCase() + endName.slice(1) : "Finish"}</th><td class="num">${fmtS(T.end_s)}</td>
+          <th>Traffic, junctions</th><td class="num">+${fmtS(traffic)}</td></tr>
+    </table>
+    <div class="small muted">${X.moving_now} car${X.moving_now === 1 ? "" : "s"} moving now, ${X.on_route} on this route; ${X.junctions} junctions</div>
+    <details><summary class="${bad.length ? "flag" : warn.length ? "warnc" : "okc"}">${bad.length ? `✗ ${bad.length} check${bad.length > 1 ? "s" : ""} failed` : "✓ distance and drive validated"}${warn.length ? ` · ${warn.length} note${warn.length > 1 ? "s" : ""}` : ""} (${e.checks.length} checks)</summary>
+      ${e.checks.map((c) => `<div class="small"><span class="${c.level === "ok" ? "okc" : c.level === "warn" ? "warnc" : "flag"}">${c.level === "ok" ? "✓" : c.level === "warn" ? "⚠" : "✗"}</span> <b>${esc(c.name)}</b>: ${esc(c.detail)}</div>`).join("")}
+      <div class="small muted">Range from ${e.samples} simulated drives: driver pace, giving way at junctions, cars on the route, gear changes, getting in / handing over.</div>
+    </details></div>`;
+}
 function ribbon(d, colour) {
   const F = Object.fromEntries(d.fields.map((k, i) => [k, i])), S = d.samples, pos = [], idx = [], w = 0.6;
   for (let i = 0; i < S.length; i++) {
@@ -1474,6 +1500,15 @@ function updateCamera(dt) {
     const gear = r.trip ? r.gear : (fleet.moving.has(r.key) ? (r.gear === "R" ? "R" : "D") : "P");
     $("#hGear").textContent = gear; $("#hGear").className = "gear " + gear;
     $("#hSteer").textContent = `steer ${r.steer >= 0 ? "L" : "R"} ${Math.abs(r.steer).toFixed(0)}°`;
+    const T = r.trip && trips.find((q) => q.key === r.key);
+    if (T) {                        // planned drive: distance to go and time to reach (drive left + the finish)
+      const S = T.tr.samples, F = T.F, a = S[T.i], b = S[Math.min(T.i + 1, S.length - 1)];
+      const u = b[F.t] > a[F.t] ? Math.max(0, Math.min(1, (tripClock - a[F.t]) / (b[F.t] - a[F.t]))) : 1;
+      const left = Math.max(0, T.cum[T.cum.length - 1] - (T.cum[T.i] + (T.cum[Math.min(T.i + 1, S.length - 1)] - T.cum[T.i]) * u));
+      const tLeft = Math.max(0, S[S.length - 1][F.t] - tripClock) + (T.tr.estimate?.time.end_s || 0);
+      const to = String(T.tr.to || "").replace("bay:", "bay ").replace("slot:", "slot ");
+      $("#hNext").textContent = left > 0.5 ? `→ ${to} · ${fmtM(left)} to go · ${fmtS(tLeft)} left with no hold-ups` : `at ${to}${tLeft > 0.5 ? ` · finishing, ${fmtS(tLeft)}` : " · arrived"}`;
+    } else
     $("#hNext").textContent = `${r.model === GENERIC ? "unidentified" : r.model} · ${r.key.length === 17 ? r.key.slice(-6) : r.key}`;
   }
 }

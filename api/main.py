@@ -47,7 +47,7 @@ from tracking.ingest import TrackingService
 from tracking.sources import default_sources
 from twin import db
 from twin.db import vin_valid
-from twin.geo import DATA, ENU, ROOT, config, geom_to_ll
+from twin.geo import DATA, ENU, ROOT, config, geom_to_ll, ll_to_utm
 from twin.yard_model import load as load_yard
 
 app = FastAPI(title="Digital Twin of RNAIPL OBL Yard")
@@ -885,10 +885,28 @@ def _allowed(y, one_way: bool):
     return _ALLOWED["a"]
 
 
+def _moving_xy(L) -> list:
+    """UTM positions of the cars moving in the yard now (live traffic for the time estimate)."""
+    tr = getattr(L, "tracking", None)
+    if tr is None:
+        return []
+    with tr.lock:
+        vs = [(v["lon"], v["lat"]) for v in tr.vehicles.values() if v.get("moving") and v.get("lon") is not None]
+    return [tuple(float(q) for q in ll_to_utm(lon, lat)) for lon, lat in vs]
+
+
+def _sim_now(L) -> str | None:
+    try:
+        return L.sim.iso(L.sim.env.now) if L.sim is not None else None
+    except Exception:
+        return None
+
+
 @app.get("/route")
 def route(from_: str = Query(..., alias="from"), to: str = Query(...), model: str | None = None,
-          one_way: bool | None = None, every: int = 1):
-    """Shortest driveable trajectory (twin/drive.py): A* on heading states + smoothing + speed profile."""
+          one_way: bool | None = None, every: int = 1, estimate: bool = True):
+    """Shortest driveable trajectory (twin/drive.py): A* on heading states + smoothing + speed profile; with
+    estimate (twin/eta.py): validated distance, predicted time to reach (P10 / P50 / P90) and arrival time."""
     from twin import drive
     y = live().yard
     a, h0 = _node_key(y, from_)
@@ -900,7 +918,13 @@ def route(from_: str = Query(..., alias="from"), to: str = Query(...), model: st
         tr = drive.plan(y.graph.G, a, b, model=model, start_heading=h0, allowed=_allowed(y, ow))
     except ValueError as e:
         raise HTTPException(404, str(e))
-    return dict(tr.to_dict(every=max(1, every)), one_way_proposal=bool(ow or y.graph.report.get("one_way")), frm=from_, to=to)
+    out = dict(tr.to_dict(every=max(1, every)), one_way_proposal=bool(ow or y.graph.report.get("one_way")), frm=from_, to=to)
+    if estimate:
+        from twin import eta
+        L = live()
+        out["estimate"] = eta.estimate(y, y.graph.G, tr, a, b, model=model, allowed=_allowed(y, ow),
+                                       moving_xy=_moving_xy(L), now_iso=_sim_now(L))
+    return out
 
 
 @app.get("/route/demo")

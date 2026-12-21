@@ -109,6 +109,7 @@ tests/           50 tests (allocation, FIFO, routing, tracking, ENU, snapshot, e
 python -m twin.yard_model          # after editing annotations
 python -m twin.layout_check        # same slots / rows / lanes in annotations, 2D map, routing and 3D -> reports/layout_check.md
 python -m twin.route_check         # do planned drives run over parked cars? -> data/twin/route_check.json
+python -m twin.eta --n 300          # route estimate: distance checks, time to reach, ETA (docs/ETA.md)
 python -m sim.generate             # synthetic data
 python -m sim.simulate --compare   # 30-day comparison
 python -m capacity.layout_optimizer && python -m capacity.effective
