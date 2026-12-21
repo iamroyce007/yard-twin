@@ -6,7 +6,9 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { buildWorld, daylight } from "./world.js";
+import { buildWorld, daylight } from "./world.js";
+import { buildCar } from "./carbuild.js";
+import { carrierGeometry, rampGeometry, deckSlot, loadPath } from "./carrier.js";
 
 const D = "/3d/data/";
 const $ = (s) => document.querySelector(s);
@@ -91,7 +93,18 @@ function wheelGeom(r, w, detail = true) {
   return mergeGeometries(ng);
 }
 const KIT = {};
+// Cars are built procedurally (carbuild.js) from each model's real size, traced plan and measured side profile:
+// crisp lofted bodies, glass, lamps, grille, cladding and alloy wheels. ?oldcars keeps the earlier traced meshes.
+function carKit(name, m) {
+  const f = buildCar(name, m, "fleet"), h = buildCar(name, m, "hero");
+  return { name, dims: m.dims_m, wheels: f.wheels, r: f.r, body: f.body, roof: f.roof, glass: f.glass, glassMat: MAT.trim, wheel: f.wheel,
+    hero: { body: h.body, roof: h.roof, glass: h.glass, wheel: h.wheel } };
+}
 function buildKit() {
+  if (!QS.has("oldcars")) {
+    for (const [name, m] of Object.entries(cars.models)) KIT[name] = carKit(name, m);
+    KIT[GENERIC] = carKit(GENERIC, cars.models.Kiger); return;
+  }
   for (const [name, m] of Object.entries(cars.models)) KIT[name] = kitFor(name, m.lods.lod2, m.lods.lod0, m.dims_m);
   // unidentified car: neutral shape of the Kiger proportions, drawn grey
   const k = cars.models.Kiger; KIT[GENERIC] = kitFor(GENERIC, k.lods.lod2, k.lods.lod1, k.dims_m);
@@ -281,13 +294,13 @@ function kitFor(name, lod, hero, dims) {
     hero: { body: geom(hero.body), roof: geom(hero.roof), glass: geom(hero.glass), wheel: wheelGeom(hero.wheel_r, hero.wheel_w, true) } };
 }
 const MAT = {
-  paint: new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.1, envMapIntensity: 0.35 }),
+  paint: new THREE.MeshPhysicalMaterial({ roughness: 0.38, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 0.6 }),
   lod: new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.1, envMapIntensity: 0.35 }),
   paintVC: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.1, envMapIntensity: 0.35 }),
   glass: new THREE.MeshStandardMaterial({ color: 0x141c26, roughness: 0.1, metalness: 0.2, envMapIntensity: 0.8 }),
   wheel: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, envMapIntensity: 0.3 }),
   fsd: new THREE.MeshStandardMaterial({ color: 0x7c8794, roughness: 0.6, transparent: true, opacity: 0.85 }),
-  trim: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.2, envMapIntensity: 0.6 }),
+  trim: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, metalness: 0.3, envMapIntensity: 0.9, side: THREE.DoubleSide }),
 };
 
 // ------------------------------------------------------------------ fleet: dense instancing per model
@@ -380,12 +393,12 @@ class Fleet {
     const hide = this.hidden === r.key;
     if (r.roll || r.pitch) {
       _e.set(-r.pitch * Math.PI / 180, a, r.roll * Math.PI / 180); _q.setFromEuler(_e);
-      _m4.compose(_p.set(r.x, 0, -r.y), _q, hide ? _s.set(0, 0, 0) : _s.set(1, 1, 1));
+      _m4.compose(_p.set(r.x, r.z || 0, -r.y), _q, hide ? _s.set(0, 0, 0) : _s.set(1, 1, 1));
       _m4.toArray(P.body.instanceMatrix.array, i * 16);
     } else {
       const ca = Math.cos(a), sa = Math.sin(a), A = P.body.instanceMatrix.array, o = i * 16, k = hide ? 0 : 1;
       A[o] = ca * k; A[o + 1] = 0; A[o + 2] = -sa * k; A[o + 3] = 0; A[o + 4] = 0; A[o + 5] = k; A[o + 6] = 0; A[o + 7] = 0;
-      A[o + 8] = sa * k; A[o + 9] = 0; A[o + 10] = ca * k; A[o + 11] = 0; A[o + 12] = r.x; A[o + 13] = 0; A[o + 14] = -r.y; A[o + 15] = 1;
+      A[o + 8] = sa * k; A[o + 9] = 0; A[o + 10] = ca * k; A[o + 11] = 0; A[o + 12] = r.x; A[o + 13] = r.z || 0; A[o + 14] = -r.y; A[o + 15] = 1;
     }
     P.roof.instanceMatrix.array.set(P.body.instanceMatrix.array.subarray(i * 16, i * 16 + 16), i * 16);
     P.glass.instanceMatrix.array.set(P.body.instanceMatrix.array.subarray(i * 16, i * 16 + 16), i * 16);
@@ -396,7 +409,7 @@ class Fleet {
       W[o] = cA * k; W[o + 1] = 0; W[o + 2] = -sA * k; W[o + 3] = 0;
       W[o + 4] = sA * sb * k; W[o + 5] = cb * k; W[o + 6] = cA * sb * k; W[o + 7] = 0;
       W[o + 8] = sA * cb * k; W[o + 9] = -sb * k; W[o + 10] = cA * cb * k; W[o + 11] = 0;
-      W[o + 12] = r.x + ca * w[0] + sa * w[2]; W[o + 13] = w[1]; W[o + 14] = -r.y - (-sa * w[0] + ca * w[2]); W[o + 15] = 1;
+      W[o + 12] = r.x + ca * w[0] + sa * w[2]; W[o + 13] = w[1] + (r.z || 0) + (r.pitch ? w[2] * Math.sin(r.pitch * Math.PI / 180) : 0); W[o + 14] = -r.y - (-sa * w[0] + ca * w[2]); W[o + 15] = 1;
     });
     this.dirty.add(r.pk);
   }
@@ -440,45 +453,131 @@ class Fleet {
 }
 
 // trucks (car carriers): simple instanced proxy
+// Car carriers (carrier.js): tractor + two-deck trailer, ramps lowered at the bay. Loaded cars stay on the truck
+// (r.cargo) and move with it; they go when the truck leaves.
 class Trucks {
   constructor(group) {
-    const d = assets.types.TRUCK || { w: 2.6, l: 18, h: 4 };
-    const cab = new THREE.BoxGeometry(d.w, d.h * 0.8, 2.4); cab.translate(0, d.h * 0.4, -d.l / 2 + 1.2);
-    const deck = new THREE.BoxGeometry(d.w, 0.3, d.l - 2.8); deck.translate(0, 1.1, 1.4);
-    const top = new THREE.BoxGeometry(d.w, 0.15, d.l - 2.8); top.translate(0, d.h, 1.4);
-    this.im = new THREE.InstancedMesh(mergeGeometries([cab, deck, top]), new THREE.MeshStandardMaterial({ color: 0xd8dee6, roughness: 0.6 }), 300);
-    this.im.count = 0; this.im.frustumCulled = false; group.add(this.im); this.idx = new Map(); this.keys = [];
+    const d = assets.types.TRUCK || { w: 2.6, l: 18, h: 4 }; this.d = d;
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.25, envMapIntensity: 0.5 });
+    const mk = (g) => { const im = new THREE.InstancedMesh(g, mat, 300); im.count = 0; im.frustumCulled = false; group.add(im); return im; };
+    this.im = mk(carrierGeometry(d)); this.down = mk(rampGeometry(d, true)); this.up = mk(rampGeometry(d, false));
+    this.idx = new Map(); this.keys = []; this.pose = new Map(); this.cargo = new Map();
   }
-  set(id, x, y, h) {
+  set(id, x, y, h, info = {}) {
     let i = this.idx.get(id); if (i === undefined) { i = this.keys.length; this.keys.push(id); this.idx.set(id, i); }
-    _m4.compose(_p.set(x, 0, -y), _q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -h * Math.PI / 180), _s.set(1, 1, 1));
-    this.im.setMatrixAt(i, _m4); this.im.count = this.keys.length; this.im.instanceMatrix.needsUpdate = true;
+    const old = this.pose.get(id) || {};
+    const P = { ...old, x, y, h, ...Object.fromEntries(Object.entries(info).filter(([, v]) => v != null)), v: (old.v || 0) + 1 };
+    this.pose.set(id, P); this.draw(i, P);
+    this.im.count = this.down.count = this.up.count = this.keys.length;
+    this.fill(id);
+  }
+  draw(i, P) {
+    _m4.compose(_p.set(P.x, 0, -P.y), _q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -P.h * Math.PI / 180), _s.set(1, 1, 1));
+    this.im.setMatrixAt(i, _m4);
+    const atBay = P.status === "AT_BAY" || P.status === "LOADING";
+    this.down.setMatrixAt(i, atBay ? _m4 : _m4.clone().scale(_s.set(0, 0, 0)));
+    _m4.compose(_p.set(P.x, 0, -P.y), _q, _s.set(1, 1, 1));
+    this.up.setMatrixAt(i, atBay ? _m4.clone().scale(_s.set(0, 0, 0)) : _m4);
+    for (const m of [this.im, this.down, this.up]) m.instanceMatrix.needsUpdate = true;
+  }
+  // truck frame -> ENU
+  toWorld(P, lx, lz) { const a = -P.h * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return [P.x + lx * c + lz * s, P.y + lx * s - lz * c]; }
+  toLocal(P, x, y) { const a = -P.h * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), dx = x - P.x, dy = y - P.y; return [dx * c + dy * s, dx * s - dy * c]; }
+  // a car told to stand where a truck is waits behind it instead (cars never drive into the truck)
+  keepOut(x, y) {
+    for (const P of this.pose.values()) {
+      const [lx, lz] = this.toLocal(P, x, y), L = this.d.l / 2;
+      if (Math.abs(lx) < this.d.w / 2 + 0.8 && lz > -L - 0.5 && lz < L + 3.5) return this.toWorld(P, lx < 0 ? -1.6 : 1.6, L + 7);
+    }
+    return null;
+  }
+  // stand-ins for cars that were loaded before this page opened (count from the truck message)
+  fill(id) {
+    const P = this.pose.get(id), have = this.cargo.get(id) || new Map(); this.cargo.set(id, have);
+    const n = Math.min(P.loaded || 0, 7);
+    for (let k = 1; k <= n; k++) if (!have.has(k)) {
+      const key = `cargo:${id}:${k}`, r = fleet.set(key, { model: GENERIC, x: P.x, y: P.y, h: P.h, colour: null, info: { status: "LOADED", truck: id } });
+      if (r) { r.cargo = { tid: id, k }; have.set(k, key); placeCargo(r, P); }
+    }
+  }
+  load(vin, id, k) {
+    const P = this.pose.get(id); if (!P) { fleet.remove(vin); return; }
+    const have = this.cargo.get(id) || new Map(); this.cargo.set(id, have);
+    k = k || have.size + 1;
+    const prev = have.get(k); if (prev && prev !== vin) fleet.remove(prev);
+    let r = fleet.rec.get(vin);
+    if (!r) { const [x, y] = this.toWorld(P, 1.6, this.d.l / 2 + 9); r = fleet.set(vin, { model: undefined, x, y, h: P.h, info: { status: "LOADED" } }); if (!r) return; }
+    fleet.moving.delete(vin); r.trip = null; r.info.status = "LOADED"; r.info.truck = id;
+    const [lx, lz] = this.toLocal(P, r.x, r.y);
+    const slot = deckSlot(k, this.d), pts = loadPath([lx, 0, lz], slot, this.d);
+    const segs = []; let tot = 0; for (let i = 1; i < pts.length; i++) { const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2]); segs.push(l); tot += l; }
+    r.cargo = { tid: id, k, pts, segs, tot, s: 0, t0: performance.now() }; have.set(k, vin);
   }
   remove(id) {
+    for (const key of (this.cargo.get(id) || new Map()).values()) { fleet.remove(key); if (selKey === key) select(null); }
+    this.cargo.delete(id); this.pose.delete(id);
     const i = this.idx.get(id); if (i === undefined) return; const last = this.keys.length - 1;
-    if (i !== last) { this.im.getMatrixAt(last, _m4); this.im.setMatrixAt(i, _m4); this.keys[i] = this.keys[last]; this.idx.set(this.keys[i], i); }
-    this.keys.pop(); this.idx.delete(id); this.im.count = this.keys.length; this.im.instanceMatrix.needsUpdate = true;
+    if (i !== last) { for (const m of [this.im, this.down, this.up]) { m.getMatrixAt(last, _m4); m.setMatrixAt(i, _m4); } this.keys[i] = this.keys[last]; this.idx.set(this.keys[i], i); }
+    this.keys.pop(); this.idx.delete(id); this.im.count = this.down.count = this.up.count = this.keys.length;
+    for (const m of [this.im, this.down, this.up]) m.instanceMatrix.needsUpdate = true;
   }
-  clear() { this.keys = []; this.idx.clear(); this.im.count = 0; }
+  clear() { for (const id of [...this.pose.keys()]) this.remove(id); this.keys = []; this.idx.clear(); this.im.count = this.down.count = this.up.count = 0; }
+  // per frame: cars driving up the ramps, and loaded cars following their truck
+  step(dt) {
+    for (const [id, have] of this.cargo) {
+      const P = this.pose.get(id); if (!P) continue;
+      for (const key of have.values()) {
+        const r = fleet.rec.get(key); if (!r || !r.cargo) continue;
+        const c = r.cargo;
+        if (c.pts && c.s < c.tot) { c.s = Math.min(c.tot, 3.2 * (performance.now() - c.t0) / 1000); r.v = 3; r.spin += dt * 3 / 0.3; placeCargo(r, P); }   // wall-clock pace: ~3 m/s
+        else if (c.pv !== P.v) placeCargo(r, P);
+      }
+    }
+  }
+}
+// where a cargo car is drawn: along its loading path, or parked in its deck position
+function placeCargo(r, P) {
+  const c = r.cargo, d = trucks.d;
+  let pos, ahead;
+  if (c.pts && c.s < c.tot) {
+    const at = (s) => { let i = 0; while (i < c.segs.length - 1 && s > c.segs[i]) s -= c.segs[i++]; const t = c.segs[i] ? Math.min(1, s / c.segs[i]) : 1, a = c.pts[i], b = c.pts[i + 1];
+      return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; };
+    pos = at(c.s); ahead = at(Math.min(c.tot, c.s + 1.6));
+    if (Math.hypot(ahead[0] - pos[0], ahead[2] - pos[2]) < 0.05) ahead = [pos[0], pos[1], pos[2] - 1];
+  } else { pos = deckSlot(c.k, d); ahead = [pos[0], pos[1], pos[2] - 1]; r.v = 0; c.pts = null; }
+  const [x, y] = trucks.toWorld(P, pos[0], pos[2]), [ax, ay] = trucks.toWorld(P, ahead[0], ahead[2]);
+  const run = Math.hypot(ax - x, ay - y);
+  r.x = r.tx = x; r.y = r.ty = y; r.z = pos[1];
+  r.h = r.th = (Math.atan2(ax - x, ay - y) * 180 / Math.PI + 360) % 360;
+  r.pitch = run > 0.05 ? -Math.atan2(ahead[1] - pos[1], run) * 180 / Math.PI : 0;
+  r.roll = 0; r.steer = 0; c.pv = P.v; fleet.write(r);
 }
 let fleet, trucks;
 
 // ------------------------------------------------------------------ hero car (selected, full detail, roll/pitch/steer/spin)
 const hero = { group: new THREE.Group(), key: null, model: null, parts: null };
 scene.add(hero.group);
+// showroom paint: base coat + clear coat (sharp reflections over the colour)
+function heroPaint(hex, k) {
+  return new THREE.MeshPhysicalMaterial({ color: hex, vertexColors: !!k.paintMat, roughness: 0.32, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 0.8 });
+}
 function buildHero(r) {
   hero.group.clear(); hero.key = r?.key || null; hero.model = r?.model || null;
   if (!r) { fleet && (fleet.hidden = null); return; }
   const k = KIT[r.pk] || KIT[r.model];
   if (k?.photo && !k.full) k.loadFull().then(() => { if (hero.key === r.key) buildHero(fleet.rec.get(r.key) || r); });
-  const body = new THREE.Mesh(k.hero.body, k.photo ? k.hero.mat : new THREE.MeshStandardMaterial({ color: r.hex, vertexColors: !!k.paintMat, roughness: 0.3, metalness: 0.1, envMapIntensity: 0.45 }));
-  const roof = new THREE.Mesh(k.hero.roof, new THREE.MeshStandardMaterial({ color: r.roofHex, vertexColors: !!k.paintMat, roughness: 0.3, metalness: 0.1, envMapIntensity: 0.45 }));
+  const body = new THREE.Mesh(k.hero.body, k.photo ? k.hero.mat : heroPaint(r.hex, k));
+  const roof = new THREE.Mesh(k.hero.roof, heroPaint(r.roofHex, k));
   const glass = new THREE.Mesh(k.hero.glass, k.glassMat || MAT.glass);
   const chassis = new THREE.Group(); chassis.add(body, roof, glass);
   const wheels = k.wheels.map((w) => { const pivot = new THREE.Group(); pivot.position.set(w[0], w[1], w[2]); const m = new THREE.Mesh(k.hero.wheel, MAT.wheel); pivot.add(m); hero.group.add(pivot); return { pivot, m, front: w[2] < 0 }; });
-  const ring = new THREE.Mesh(new THREE.RingGeometry(k.dims.length * 0.62, k.dims.length * 0.68, 48), new THREE.MeshBasicMaterial({ color: 0x3ea6ff, transparent: true, opacity: 0.8, depthWrite: false }));
-  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05;
-  hero.group.add(chassis, ring); hero.parts = { chassis, wheels };
+  // selection marker: a pulsing ring drawn over everything around the car, and a pin bobbing above the roof
+  const sel = new THREE.MeshBasicMaterial({ color: 0x3ea6ff, transparent: true, opacity: 0.9, depthWrite: false, depthTest: false });
+  const ring = new THREE.Mesh(new THREE.RingGeometry(k.dims.length * 0.6, k.dims.length * 0.68, 64), sel);
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.08; ring.renderOrder = 20;
+  const pin = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.8, 16).rotateX(Math.PI), sel); pin.renderOrder = 21;
+  pin.position.y = k.dims.height + 1.4;
+  hero.group.add(chassis, ring, pin); hero.parts = { chassis, wheels, ring, pin };
   fleet.hidden = r.key; fleet.write(r);
   if (r.key.length === 17) uploadedModel(r.key, k.dims).then((g) => {
     if (!g || hero.key !== r.key) return;
@@ -506,9 +605,13 @@ async function uploadedModel(vin, dims) {
 }
 function updateHero() {
   const r = hero.key && fleet.rec.get(hero.key); if (!r || !hero.parts) return;
-  hero.group.position.set(r.x, 0, -r.y); hero.group.rotation.set(0, -r.h * Math.PI / 180, 0);
+  hero.group.position.set(r.x, r.z || 0, -r.y); hero.group.rotation.set(0, -r.h * Math.PI / 180, 0);
   hero.parts.chassis.rotation.set(-r.pitch * Math.PI / 180, 0, r.roll * Math.PI / 180, "YXZ");
   for (const w of hero.parts.wheels) { w.pivot.rotation.y = w.front ? r.steer * Math.PI / 180 : 0; w.m.rotation.x = -r.spin; }
+  const t = performance.now() / 1000, d = camera.position.distanceTo(hero.group.position), big = Math.max(1, d / 60);
+  hero.parts.ring.scale.setScalar(big * (1 + 0.06 * Math.sin(t * 4))); hero.parts.ring.material.opacity = 0.65 + 0.3 * Math.sin(t * 4);
+  hero.parts.pin.position.y = hero.parts.pin.userData.y0 ??= hero.parts.pin.position.y; hero.parts.pin.position.y += 0.25 * Math.sin(t * 3) + (big - 1) * 2;
+  hero.parts.pin.scale.setScalar(big);
 }
 
 // ------------------------------------------------------------------ static scene
@@ -557,7 +660,7 @@ async function loadScene() {
   const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
   camera.position.copy(V(cx - 250, cy - 420, 380)); controls.target.copy(V(cx, cy, 0)); controls.update();
   buildKit();
-  await loadGlbKits();
+  if (QS.has("oldcars")) await loadGlbKits();
   // the hull models (data/3d/cars/manifest.json) draw every car, tinted per car from its catalogue paint;
   // ?photo=1 switches back to the photo-textured cars (one model per paint)
   if (new URLSearchParams(location.search).has("photo")) await loadPhotoKits();
@@ -616,7 +719,7 @@ async function startLive() {
     const r = fleet.set(v[0], { model: v[ix.model], x: v[1], y: v[2], h: v[3], colour: v[ix.colour], info: { status: v[ix.status], slot: v[ix.slot], age: v[ix.age_days], variant: v[ix.variant], roof: v[ix.roof] } });
     if (r) r.last = 0;
   }
-  for (const t of s.trucks || []) if (t.x != null && t.status !== "OUT") trucks.set(t.truck_id, t.x, t.y, t.heading || 0);
+  for (const t of s.trucks || []) if (t.x != null && t.status !== "OUT") trucks.set(t.truck_id, t.x, t.y, t.heading || 0, { status: t.status, loaded: t.loaded });
   simTime = s.sim_time || ""; connectWS(); refreshSide();
 }
 function connectWS() {
@@ -631,12 +734,18 @@ function connectWS() {
 }
 function applyLive(m) {
   if (m.k === "pos" && m.x != null) {
+    if (fleet.rec.get(m.vin)?.cargo) return;                  // on a truck: it moves with the truck
+    if (m.st !== "PARKED") { const o = trucks.keepOut(m.x, m.y); if (o) [m.x, m.y] = o; }
     const r = fleet.set(m.vin, { model: m.model, x: m.x, y: m.y, h: m.h || 0, colour: m.colour, info: { status: m.st, slot: m.slot ?? undefined, roof: m.roof } });
     if (!r) return;
     if (m.st === "PARKED") { Object.assign(r, { v: 0, gear: "P", steer: 0 }); fleet.target(r, m.x, m.y, m.h || 0, 0.6); }
     else { if (m.v != null) r.v = m.v; if (m.gear) r.gear = m.gear === "F" ? "D" : m.gear; if (m.steer != null) r.steerT = m.steer; fleet.target(r, m.x, m.y, m.h || 0, 0.32); }
-  } else if (m.k === "loaded") { fleet.remove(m.vin); if (selKey === m.vin) select(null); }
-  else if (m.k === "truck") { if (m.status === "OUT") trucks.remove(m.truck_id); else if (m.x != null) trucks.set(m.truck_id, m.x, m.y, m.heading || 0); }
+  } else if (m.k === "loaded") trucks.load(m.vin, m.truck_id, m.deck_pos);       // drives up the ramp onto its deck position
+  else if (m.k === "truck") {
+    if (m.status === "OUT") trucks.remove(m.truck_id);
+    else if (m.x != null) trucks.set(m.truck_id, m.x, m.y, m.heading || 0, { status: m.status, loaded: m.loaded });
+    else if (trucks.pose.has(m.truck_id)) { const P = trucks.pose.get(m.truck_id); trucks.set(m.truck_id, P.x, P.y, P.h, { status: m.status, loaded: m.loaded }); }
+  }
   else if (m.k === "overlay") { clearTimeout(opsTimer); opsTimer = setTimeout(refreshOps, 400); }
   else if (m.k === "layout") setTimeout(() => location.reload(), 1500);
 }
@@ -662,10 +771,10 @@ function advance(t, jump) {
     const e = R.ev[R.i++], p = e.payload_json ? JSON.parse(e.payload_json) : {};
     if (e.event_type === "VDS_ENTRY" && e.vin) R.meta[e.vin] = p;
     const meta = R.meta[e.vin] || {};
-    if (e.event_type === "LOADED") { fleet.remove(e.vin || ""); continue; }
+    if (e.event_type === "LOADED") { trucks.load(e.vin || "", p.truck_id, p.deck_pos); const r = fleet.rec.get(e.vin || ""); if (jump && r?.cargo?.pts) r.cargo.s = r.cargo.tot; continue; }
     if (e.event_type === "TRUCK_OUT") { if (p.truck_id) trucks.remove(p.truck_id); continue; }
     if (e.x == null) continue;
-    if (p.truck_id && e.event_type === "TRUCK_IN") { trucks.set(p.truck_id, e.x, e.y, 0); continue; }
+    if (p.truck_id && e.event_type === "TRUCK_IN") { trucks.set(p.truck_id, e.x, e.y, p.heading || 0, { status: p.stage === "at_bay" ? "AT_BAY" : "WAITING" }); continue; }
     if (e.vin && e.vin.length === 17) {
       const r = fleet.set(e.vin, { model: meta.model, x: e.x, y: e.y, h: p.heading || 0, colour: meta.colour, info: { status: e.event_type, variant: meta.variant } });
       if (r) { if (p.v != null) r.v = p.v; if (p.steer != null) r.steerT = p.steer; fleet.target(r, e.x, e.y, p.heading ?? r.h, jump ? 0 : 0.25); }
@@ -1270,8 +1379,8 @@ function showModel() {
   modelView.scene.children.filter((c) => c.userData.car).forEach((c) => modelView.scene.remove(c));
   const grp = new THREE.Group(); grp.userData.car = true;
   const paint = r?.hex || "#b8bcc1", roof = r?.roofHex || paint;
-  grp.add(new THREE.Mesh(k.hero.body, k.photo ? k.hero.mat : new THREE.MeshStandardMaterial({ color: paint, vertexColors: !!k.paintMat, roughness: 0.3, metalness: 0.1, envMapIntensity: 0.45 })),
-          new THREE.Mesh(k.hero.roof, new THREE.MeshStandardMaterial({ color: roof, vertexColors: !!k.paintMat, roughness: 0.3, metalness: 0.1, envMapIntensity: 0.45 })), new THREE.Mesh(k.hero.glass, k.glassMat || MAT.glass));
+  grp.add(new THREE.Mesh(k.hero.body, k.photo ? k.hero.mat : heroPaint(paint, k)),
+          new THREE.Mesh(k.hero.roof, heroPaint(roof, k)), new THREE.Mesh(k.hero.glass, k.glassMat || MAT.glass));
   for (const w of k.wheels) { const mm = new THREE.Mesh(k.hero.wheel, MAT.wheel); mm.position.set(...w); grp.add(mm); }
   modelView.scene.add(grp); modelView.name = name; modelView.grp = grp;
   if (!modelView.ctl) { modelView.ctl = new OrbitControls(modelView.cam, canvas); Object.assign(modelView.ctl, { enableDamping: true, enableZoom: false }); }
@@ -1431,7 +1540,7 @@ function frame(now) {
     const want = fps < 50 ? Math.max(0.75 * PR_MAX, pr - 0.25) : (fps > 58 ? Math.min(PR_MAX, pr + 0.25) : pr);
     if (want !== pr) { pr = want; renderer.setPixelRatio(pr); } }
   if (src === "replay" && R.playing && R.ev.length) { R.t += dt * 1000 * +$("#rpSpeed").value; if (R.t > R.t1) { R.t = R.t1; R.playing = false; } advance(R.t); }
-  stepMoving(now, dt); stepTrips(dt); stepStress(dt);
+  stepMoving(now, dt); stepTrips(dt); stepStress(dt); trucks.step(dt);
   const dist = camera.position.distanceTo(controls.target);
   // detailed cars only up close; overview distances (and slow computers) draw the low-detail stand-ins
   const near = view === "chase" || view === "fsd" || view === "model";
@@ -1501,4 +1610,4 @@ function bench(n = 30) {
     cars: fleet.count, moving_per_frame: fleet.moving.size + (stress ? stress.keys.length : 0), triangles: renderer.info.render.triangles,
     draw_calls: renderer.info.render.calls, canvas_px: [canvas.width, canvas.height] };
 }
-window.twin = { PERF, bench, renderer, hero, scene, fleet, select, setView, camera, controls, map2d, V, get selKey() { return selKey; } };   // console / screenshots
+window.twin = { PERF, bench, renderer, hero, scene, fleet, trucks, applyLive, select, setView, camera, controls, map2d, V, get selKey() { return selKey; } };   // console / screenshots

@@ -1,5 +1,23 @@
 # Changelog
 
+## 2026-12-21 (2): crisp cars, real loading onto car carriers, richer 3D world
+
+- **Cars** are now built procedurally in the browser (`web3d/carbuild.js`) from each model's catalogue size, its
+  traced plan outline and a side profile measured on the configurator side views (`tools/car_assets/side_profile.py`
+  -> `side` in `data/3d/cars.json`: roofline, beltline, wheel centres). Lofted body with wheel arches, glass
+  house with A/B/C pillars, headlamp and tail-lamp clusters, grille, intake, plates, black cladding and arch
+  flares (SUVs), door seams, handles, mirrors, roof rails, five-spoke alloys; clear-coat paint, dual-tone roofs.
+  No photo textures, nothing smudged. Two detail levels (yard fleet / selected car). `?oldcars` restores the old
+  meshes, `?photo` the photo-fitted ones.
+- **Loading like a real car carrier** (`web3d/carrier.js`): trucks are tractor + two-deck trailer (open upper deck,
+  head position over the cab) with rear ramps lowered at the bay. A loaded car no longer vanishes into the truck:
+  it lines up behind the truck, drives up the ramps and parks in its deck position (head first, then upper deck,
+  then lower deck, front to back), stays on the truck and leaves with it. Cars sent to where a truck stands wait
+  behind it. Cars loaded before the page opened are shown as stand-ins on the deck.
+- **Selected car in 3D**: pulsing ring and a pin above it, drawn through buildings and trees so you always see it.
+- **World**: lobed tree crowns with branches and colour variation, asphalt and concrete textures with slab joints,
+  factory walls with plinth, window band and coping, rooftop plant on the large sheds, street lights along roads.
+
 ## 2026-12-21: routes keep off parked cars; 2D map steady; one layout everywhere
 
 - **Cars drove over other cars.** 61 of the 573 annotated lanes (mostly OpenStreetMap service ways traced at a slant)
