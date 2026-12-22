@@ -3,6 +3,7 @@
 | Asset | Source | Licence |
 |---|---|---|
 | Car proxies (hatchback, sedan, SUV) | procedural boxes in `web3d/app.js`; sizes from `config.yaml slots.sizes_m`, minus clearance (`recon/assets.py`) | original |
+| Kwid, Kiger, Triber, Duster | `data/3d/cars/models/*.bin`, made by `tools/car_assets/neat/` from the configurator pictures ([CAR_MODELS.md](CAR_MODELS.md)) | original geometry; the pictures are manufacturer imagery, internal reference only |
 | Car-carrier truck | procedural (cab + 2 decks) | original |
 | Paint colours | synthetic colour names → sRGB table in `recon/assets.py` | original |
 | Building footprints | OpenStreetMap | ODbL, © OpenStreetMap contributors |

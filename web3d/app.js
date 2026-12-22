@@ -7,7 +7,8 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { buildWorld, daylight } from "./world.js";
-import { buildCar } from "./carbuild.js";
+import { buildCar } from "./carbuild.js";
+import { loadCarModels, surfaceMaterial } from "./carmodels.js";
 import { carrierGeometry, rampGeometry, deckSlot, loadPath } from "./carrier.js";
 
 const D = "/3d/data/";
@@ -96,7 +97,14 @@ function wheelGeom(r, w, detail = true) {
 const KIT = {};
 // Cars are built procedurally (carbuild.js) from each model's real size, traced plan and measured side profile:
 // crisp lofted bodies, glass, lamps, grille, cladding and alloy wheels. ?oldcars keeps the earlier traced meshes.
+let MODELS = {};                         // measured models (carmodels.js); a car without one uses the parametric shape
+function modelKit(name, m, src) {
+  const q = MODELS[src], f = q.lod.fleet, T = MAT.surf;
+  return { name, dims: m.dims_m, wheels: q.wheels, r: q.r, body: f.body, roof: f.roof, glass: f.glass, glassMat: T, wheelMat: T, wheel: f.wheel, neat: q,
+    hero: q.lod.hero, mid: q.lod.mid, far: q.lod.far };
+}
 function carKit(name, m) {
+  const src = name === GENERIC ? "Kiger" : name; if (MODELS[src]) return modelKit(name, m, src);
   const f = buildCar(name, m, "fleet"), h = buildCar(name, m, "hero"), d = buildCar(name, m, "mid"), fa = buildCar(name, m, "far");
   return { name, dims: m.dims_m, wheels: f.wheels, r: f.r, body: f.body, roof: f.roof, glass: f.glass, glassMat: MAT.trim, wheel: f.wheel,
     hero: { body: h.body, roof: h.roof, glass: h.glass, wheel: h.wheel },
@@ -303,6 +311,7 @@ const MAT = {
   glass: new THREE.MeshStandardMaterial({ color: 0x141c26, roughness: 0.1, metalness: 0.2, envMapIntensity: 0.8 }),
   wheel: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, envMapIntensity: 0.3 }),
   fsd: new THREE.MeshStandardMaterial({ color: 0x7c8794, roughness: 0.6, transparent: true, opacity: 0.85 }),
+  surf: surfaceMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, envMapIntensity: 0.8, shadowSide: THREE.DoubleSide })),
   trim: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, metalness: 0.3, envMapIntensity: 0.9, side: THREE.DoubleSide }),
 };
 
@@ -357,7 +366,7 @@ class Fleet {
     const full = k, mid = k.mid || full, far = k.far || mid;
     P.band = [full, mid, far].map((G, b) => {
       const box = BOXES && b === 2, body = mk(box ? lodGeom(k) : G.body, box ? (k.photo ? lodPhotoMat(k) : MAT.lod) : pm, cap, !k.photo);
-      const B = { body, roof: mk(G.roof, pm, cap, !k.photo, body), glass: mk(G.glass, gm, cap, false, body), wheel: mk(G.wheel, MAT.wheel, cap * WN, false), n: 0, box };
+      const B = { body, roof: mk(G.roof, pm, cap, !k.photo, body), glass: mk(G.glass, gm, cap, false, body), wheel: mk(G.wheel, k.wheelMat || MAT.wheel, cap * WN, false), n: 0, box };
       for (const im of [B.body, B.roof, B.glass, B.wheel]) { im.castShadow = b === 0; im.userData.band = b; }
       return B;
     });
@@ -617,7 +626,7 @@ function buildHero(r) {
   const roof = new THREE.Mesh(k.hero.roof, heroPaint(r.roofHex, k));
   const glass = new THREE.Mesh(k.hero.glass, k.glassMat || MAT.glass);
   const chassis = new THREE.Group(); chassis.add(body, roof, glass);
-  const wheels = k.wheels.map((w) => { const pivot = new THREE.Group(); pivot.position.set(w[0], w[1], w[2]); const m = new THREE.Mesh(k.hero.wheel, MAT.wheel); pivot.add(m); hero.group.add(pivot); return { pivot, m, front: w[2] < 0 }; });
+  const wheels = k.wheels.map((w) => { const pivot = new THREE.Group(); pivot.position.set(w[0], w[1], w[2]); const m = new THREE.Mesh(k.hero.wheel, k.wheelMat || MAT.wheel); pivot.add(m); hero.group.add(pivot); return { pivot, m, front: w[2] < 0 }; });
   // selection marker: a pulsing ring drawn over everything around the car, and a pin bobbing above the roof
   const sel = new THREE.MeshBasicMaterial({ color: 0x3ea6ff, transparent: true, opacity: 0.9, depthWrite: false, depthTest: false });
   const ring = new THREE.Mesh(new THREE.RingGeometry(k.dims.length * 0.6, k.dims.length * 0.68, 64), sel);
@@ -706,6 +715,7 @@ async function loadScene() {
   setLook(look);
   const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
   camera.position.copy(V(cx - 250, cy - 420, 380)); controls.target.copy(V(cx, cy, 0)); controls.update();
+  if (!QS.has("oldcars")) MODELS = await loadCarModels(D + "cars/models/");
   buildKit();
   if (QS.has("oldcars")) await loadGlbKits();
   // the hull models (data/3d/cars/manifest.json) draw every car, tinted per car from its catalogue paint;
@@ -1462,6 +1472,11 @@ function photoNote(name, k) {
     Faces no render sees (underside, far side) are mirrored or door paint.
     ${pm.missing?.length ? "No fitted model yet for " + pm.missing.map(esc).join(", ") + ": those cars use the traced shape in the catalogue paint." : ""}`;
 }
+function neatNote(q) {
+  const pc = (x) => (x * 100).toFixed(1) + " %";
+  return `Built for this twin from Renault India's configurator pictures and scaled to the catalogue size above.` +
+    (q.iou ? ` Outline overlap with the pictures: side ${pc(q.iou.side)}, front 3/4 ${pc(q.iou["34"])}, rear 3/4 ${pc(q.iou.rear34)}.` : "") + " One trim per model; paint and roof colour follow the car.";
+}
 function showModel() {
   const r = selKey && fleet.rec.get(selKey);
   const name = r && r.model !== GENERIC ? r.model : $("#rModel").value;
@@ -1474,7 +1489,7 @@ function showModel() {
   const paint = r?.hex || "#b8bcc1", roof = r?.roofHex || paint;
   grp.add(new THREE.Mesh(k.hero.body, k.photo ? k.hero.mat : heroPaint(paint, k)),
           new THREE.Mesh(k.hero.roof, heroPaint(roof, k)), new THREE.Mesh(k.hero.glass, k.glassMat || MAT.glass));
-  for (const w of k.wheels) { const mm = new THREE.Mesh(k.hero.wheel, MAT.wheel); mm.position.set(...w); grp.add(mm); }
+  for (const w of k.wheels) { const mm = new THREE.Mesh(k.hero.wheel, k.wheelMat || MAT.wheel); mm.position.set(...w); grp.add(mm); }
   modelView.scene.add(grp); modelView.name = name; modelView.grp = grp;
   if (!modelView.ctl) { modelView.ctl = new OrbitControls(modelView.cam, canvas); Object.assign(modelView.ctl, { enableDamping: true, enableZoom: false }); }
   modelView.ctl.enabled = true;
@@ -1484,7 +1499,7 @@ function showModel() {
     <div class="kv"><span>Length</span><span>${m.length_mm} mm</span><span>Width</span><span>${m.width_mm} mm</span><span>Height</span><span>${m.height_mm} mm</span>
     <span>Wheelbase</span><span>${m.wheelbase_mm} mm</span><span>Turning circle</span><span>${name === "Duster" ? "10.86 m" : NC}</span>
     <span>Variants</span><span>${nv}</span><span>Colours</span><span>${nc}</span><span>Slot class</span><span>${catalog.slot_class[name]}</span></div>
-    <div class="muted small" style="margin-top:6px">${k.photo ? photoNote(name, k) : k.real ? `Model file ${esc(k.real.source)}, scaled to the length above; width ${k.real.w_err_mm >= 0 ? "+" : ""}${k.real.w_err_mm} mm, height ${k.real.h_err_mm >= 0 ? "+" : ""}${k.real.h_err_mm} mm vs data. Licence: ${esc(k.real.license)}` : (cars.models[name]?.plan?.traced ? "Side profile (roof, hood, glass line, axle positions) traced from the Renault India configurator render; sized to these dimensions (±20 mm). " : "Simplified parametric shape built from these dimensions (±20 mm). ") + "Paint colours sampled from the configurator. A real .glb in assets/cars/source/" + esc(name) + "/ replaces the shape."}</div>`;
+    <div class="muted small" style="margin-top:6px">${k.photo ? photoNote(name, k) : k.neat ? neatNote(k.neat) : k.real ? `Model file ${esc(k.real.source)}, scaled to the length above; width ${k.real.w_err_mm >= 0 ? "+" : ""}${k.real.w_err_mm} mm, height ${k.real.h_err_mm >= 0 ? "+" : ""}${k.real.h_err_mm} mm vs data. Licence: ${esc(k.real.license)}` : (cars.models[name]?.plan?.traced ? "Side profile (roof, hood, glass line, axle positions) traced from the Renault India configurator render; sized to these dimensions (±20 mm). " : "Simplified parametric shape built from these dimensions (±20 mm). ") + "Paint colours sampled from the configurator. A real .glb in assets/cars/source/" + esc(name) + "/ replaces the shape."}</div>`;
 }
 const _fw = new THREE.Vector3(), _cp = new THREE.Vector3(), _lk = new THREE.Vector3();
 function updateCamera(dt) {
@@ -1717,4 +1732,4 @@ function bench(n = 30) {
     cars: fleet.count, moving_per_frame: fleet.moving.size + (stress ? stress.keys.length : 0), triangles: renderer.info.render.triangles,
     draw_calls: renderer.info.render.calls, canvas_px: [canvas.width, canvas.height] };
 }
-window.twin = { PERF, bench, renderer, hero, scene, fleet, trucks, applyLive, select, setView, camera, controls, map2d, V, get selKey() { return selKey; } };   // console / screenshots
+window.twin = { PERF, bench, renderer, modelView, hero, scene, fleet, trucks, applyLive, select, setView, camera, controls, map2d, V, get selKey() { return selKey; } };   // console / screenshots

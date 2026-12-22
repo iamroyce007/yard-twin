@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-22: the real cars: Kwid, Kiger, Triber and Duster
+
+- The 3D cars are now detailed models of the four catalogue cars, measured on Renault India's configurator pictures and scaled to the catalogue size (docs/CAR_MODELS.md). Same model at every distance and when selected.
+- Outline overlap with the pictures is 96 to 99 % in the side, front 3/4 and rear 3/4 views.
+- New: `web3d/carmodels.js`, `data/3d/cars/models/*.bin` (8 MB in all), `tools/car_assets/neat/`, tests/test_car_models.py.
+- Triangles in the same views: 30 m 0.96M (was 0.74M), 60 m 1.17M (0.93M), 250 m 1.59M (1.3M), 500 m 4.13M (3.7M).
+- `?oldcars` now shows the previous generated cars.
+
 ## 2026-12-21 (6): route estimate: validated distance, time to reach, arrival time
 
 - `/route` returns an `estimate` (twin/eta.py): distance validated three ways (re-measured path, straight line, distance-shortest on the lanes), 8 checks on the drive, time to reach as P50 with a P10-P90 range from 500 simulated drives (driver pace, giving way at junctions, live cars on the route, gear changes, getting going, handover / parking), and the arrival time on the yard clock. Shown in Simulate a drive and Route planner; the chase HUD counts down distance and time to go.
