@@ -52,8 +52,8 @@ def test_load_order_and_driver_pool(state):
     t = p["trucks"]
     assert all(x["bay"] for x in t) and all(x["drivers"] == 4 for x in t)
     # only 4 drivers in the pool: the trucks must pick one after another
-    assert t[1]["picking_starts_min"] >= t[0]["picking_starts_min"] + t[0]["picking_min"] - 0.05
-    assert t[2]["picking_starts_min"] >= t[1]["picking_starts_min"] + t[1]["picking_min"] - 0.05
+    assert t[1]["picking_starts_min"] >= t[0]["picking_starts_min"] + t[0]["picking_min"] - 0.11   # each value rounded to 0.1 min
+    assert t[2]["picking_starts_min"] >= t[1]["picking_starts_min"] + t[1]["picking_min"] - 0.11
     # load sequence follows the typed order
     seqs = {s["vin"]: s["load_seq"] for r in t[0]["routes"] for s in r["stops"]}
     assert [seqs[v] for v in vins[:7]] == list(range(1, 8))

@@ -47,11 +47,39 @@ from tracking.ingest import TrackingService
 from tracking.sources import default_sources
 from twin import db
 from twin.db import vin_valid
-from twin.geo import DATA, ENU, ROOT, config, geom_to_ll
+from twin.geo import DATA, ENU, ROOT, config, geom_to_ll, ll_to_utm
 from twin.yard_model import load as load_yard
 
-app = FastAPI(title="yard-twin")
+app = FastAPI(title="Digital Twin of RNAIPL OBL Yard")
 app.add_middleware(GZipMiddleware, minimum_size=2000)
+ERROR_LOG = DATA / "logs" / "errors.log"
+
+
+def log_error(where: str, e: BaseException) -> str:
+    """Write the full traceback to data/logs/errors.log and the console; return a one-line reason for the user."""
+    import traceback
+    tb = traceback.extract_tb(e.__traceback__)
+    own = [f for f in tb if "site-packages" not in f.filename and "<frozen" not in f.filename]
+    at = own[-1] if own else (tb[-1] if tb else None)
+    loc = f" ({Path(at.filename).parent.name}/{Path(at.filename).name}:{at.lineno})" if at else ""
+    reason = f"{type(e).__name__}: {e}{loc}"
+    if isinstance(e, ModuleNotFoundError):
+        reason += f". Install it: python -m pip install {e.name}   (or: python -m pip install -r requirements.txt)"
+    try:
+        ERROR_LOG.parent.mkdir(parents=True, exist_ok=True)
+        with open(ERROR_LOG, "a", encoding="utf-8") as fh:
+            fh.write(f"\n=== {datetime.now().isoformat(timespec='seconds')} {where}\n{''.join(traceback.format_exception(e))}")
+    except OSError:
+        pass
+    print(f"[error] {where}: {reason}", flush=True)
+    return reason
+
+
+@app.exception_handler(Exception)
+async def _unexpected(request, e: Exception):
+    """No bare "500 Internal Server Error": the page shows what failed and where (full trace in data/logs/errors.log)."""
+    reason = log_error(f"{request.method} {request.url.path}", e)
+    return JSONResponse(status_code=500, content=dict(detail=f"{reason}  [full trace: data/logs/errors.log]"))
 from ops.api import router as ops_router  # noqa: E402
 app.include_router(ops_router)
 
@@ -61,7 +89,7 @@ async def no_stale_app_files(request, call_next):
     """App code and scene data revalidate on every load, so an edit is never hidden by the browser cache."""
     resp = await call_next(request)
     p = request.url.path
-    if p == "/" or p.startswith(("/static/", "/3d/app", "/3d/data/", "/ops/static/")):
+    if p == "/" or p.startswith(("/ui/", "/3d/app", "/3d/data/")):
         resp.headers["Cache-Control"] = "no-cache"
     return resp
 
@@ -169,6 +197,9 @@ class Live:
                     s.env.process(s.truck(r))
             s.env.process(s.snapshots())
             self.started = True
+        if getattr(self.sim, "_heartbeat_env", None) is not self.sim.env:   # the clock runs even with nothing scheduled
+            self.sim.env.process(_heartbeat(self.sim.env))                  # (live mode), so the loop never ends
+            self.sim._heartbeat_env = self.sim.env
         self.stop.clear()
         self.paused = False
         self.thread = threading.Thread(target=self._run, daemon=True)
@@ -187,7 +218,10 @@ class Live:
             n = 0
             with self.lock:
                 while env.peek() <= target and n < 20000:
-                    env.step()
+                    try:
+                        env.step()
+                    except Exception as e:  # noqa: BLE001  one failing process (a truck, a car) must not stop the twin
+                        log_error("simulation step", e)
                     n += 1
                 if env.peek() == float("inf"):
                     break
@@ -222,6 +256,11 @@ class Live:
             self.loop.call_soon_threadsafe(_put, q, msg)
 
 
+def _heartbeat(env):
+    while True:
+        yield env.timeout(5.0)
+
+
 def _put(q: asyncio.Queue, msg):
     if q.qsize() < 50000:
         q.put_nowait(msg)
@@ -246,25 +285,23 @@ async def _startup():
 
 
 # ============================================================================ static / pages
-WEB = ROOT / "web"
 WEB3D = ROOT / "web3d"
 (DATA / "3d").mkdir(parents=True, exist_ok=True)
-app.mount("/static", StaticFiles(directory=WEB), name="web")
+UI = ROOT / "ui"                       # the one page: dashboard + map + 3D + every manual control
+app.mount("/ui", StaticFiles(directory=UI), name="ui")
 app.mount("/3d/app", StaticFiles(directory=WEB3D, html=True), name="web3d")
 app.mount("/3d/data", StaticFiles(directory=DATA / "3d"), name="data3d")
-(ROOT / "ops" / "web").mkdir(exist_ok=True)
-app.mount("/ops/static", StaticFiles(directory=ROOT / "ops" / "web"), name="ops_web")
 app.mount("/ops/vendor", StaticFiles(directory=ROOT / "annotator" / "vendor"), name="ops_vendor")
 
 
 @app.get("/")
 def index():
-    return FileResponse(WEB / "index.html")
+    return FileResponse(UI / "index.html")
 
 
 @app.get("/3d")
 def index3d():
-    return RedirectResponse("/3d/app/index.html")
+    return RedirectResponse("/?view=3d")
 
 
 @app.get("/tiles/{z}/{x}/{y}.jpg")
@@ -285,7 +322,20 @@ def yard_static():
     if "static" not in _static_cache:
         fc = json.loads((DATA / "yard_annotations.geojson").read_text())
         # truck_staging guesses from the imagery inspection were rejected by the user ("nothing in shed")
-        keep = [f for f in fc["features"] if f["properties"]["kind"] not in ("slot", "truck_staging")]
+        keep = [f for f in fc["features"] if f["properties"]["kind"] not in ("slot", "truck_staging", "lane")]
+        # lanes as the router uses them: the parts that ran through parking slots are cut out
+        # (twin/graph.py clip_lanes), so the map never shows a road over parked cars
+        from shapely.geometry import mapping, shape
+        from twin.geo import geom_to_utm
+        from twin.graph import clip_lanes
+        y = live().yard
+        raw = [dict(geom=geom_to_utm(shape(f["geometry"])), f=f) for f in fc["features"] if f["properties"]["kind"] == "lane"]
+        tol = config().get("graph", {}).get("slot_tol_m", 1.0)
+        kept, _ = clip_lanes(raw, list(y.slot_polys), tol) if tol is not None else (raw, 0.0)
+        for ln in kept:
+            g = ln["geom"] if not ln.get("clipped") else geom_to_ll(ln["geom"])
+            props = dict(ln["f"]["properties"], **({"clipped": True} if ln.get("clipped") else {}))
+            keep.append(dict(type="Feature", properties=props, geometry=ln["f"]["geometry"] if not ln.get("clipped") else mapping(g)))
         _static_cache["static"] = dict(type="FeatureCollection", features=keep)
     return _static_cache["static"]
 
@@ -471,7 +521,7 @@ def truck_checkout(truck_id: str):
 # ------------------------------------------------------------ manual truck loading (user-entered VINs)
 def _ml_limits():
     m = config().get("manual_loading", {})
-    return int(m.get("trucks", 7)), int(m.get("cars_per_truck", 7))
+    return int(m.get("trucks", 0)), int(m.get("cars_per_truck", 0))
 
 
 def _ml_opts():
@@ -482,7 +532,7 @@ def _ml_opts():
 
 @app.get("/loading")
 def loading_page():
-    return FileResponse(WEB / "loading.html")
+    return RedirectResponse("/#trucks")
 
 
 @app.get("/vins/parked")
@@ -521,6 +571,7 @@ def loading_example():
     lv = live()
     st = lv.sim.st
     nt, nc = _ml_limits()
+    nt, nc = nt or 7, nc or 7                            # example size when no limit is set
     spec = MAN.spec_of(st)
     with lv.lock:
         cand = sorted((float(st.v_entry[v]), vin, v) for vin, v in st.vidx.items()
@@ -834,10 +885,28 @@ def _allowed(y, one_way: bool):
     return _ALLOWED["a"]
 
 
+def _moving_xy(L) -> list:
+    """UTM positions of the cars moving in the yard now (live traffic for the time estimate)."""
+    tr = getattr(L, "tracking", None)
+    if tr is None:
+        return []
+    with tr.lock:
+        vs = [(v["lon"], v["lat"]) for v in tr.vehicles.values() if v.get("moving") and v.get("lon") is not None]
+    return [tuple(float(q) for q in ll_to_utm(lon, lat)) for lon, lat in vs]
+
+
+def _sim_now(L) -> str | None:
+    try:
+        return L.sim.iso(L.sim.env.now) if L.sim is not None else None
+    except Exception:
+        return None
+
+
 @app.get("/route")
 def route(from_: str = Query(..., alias="from"), to: str = Query(...), model: str | None = None,
-          one_way: bool | None = None, every: int = 1):
-    """Shortest driveable trajectory (twin/drive.py): A* on heading states + smoothing + speed profile."""
+          one_way: bool | None = None, every: int = 1, estimate: bool = True):
+    """Shortest driveable trajectory (twin/drive.py): A* on heading states + smoothing + speed profile; with
+    estimate (twin/eta.py): validated distance, predicted time to reach (P10 / P50 / P90) and arrival time."""
     from twin import drive
     y = live().yard
     a, h0 = _node_key(y, from_)
@@ -849,7 +918,13 @@ def route(from_: str = Query(..., alias="from"), to: str = Query(...), model: st
         tr = drive.plan(y.graph.G, a, b, model=model, start_heading=h0, allowed=_allowed(y, ow))
     except ValueError as e:
         raise HTTPException(404, str(e))
-    return dict(tr.to_dict(every=max(1, every)), one_way_proposal=bool(ow or y.graph.report.get("one_way")), frm=from_, to=to)
+    out = dict(tr.to_dict(every=max(1, every)), one_way_proposal=bool(ow or y.graph.report.get("one_way")), frm=from_, to=to)
+    if estimate:
+        from twin import eta
+        L = live()
+        out["estimate"] = eta.estimate(y, y.graph.G, tr, a, b, model=model, allowed=_allowed(y, ow),
+                                       moving_xy=_moving_xy(L), now_iso=_sim_now(L))
+    return out
 
 
 @app.get("/route/demo")
@@ -982,8 +1057,12 @@ def main():
     import uvicorn
     import os
     port = int(os.environ.get("PORT") or config().get("api", {}).get("port", 8000))
-    uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
+    # by import string, so the server, the ops layer (`from api.main import live`) and the simulator all share ONE
+    # module and ONE running twin; `uvicorn.run(app)` under `python -m api.main` would load a second copy
+    uvicorn.run("api.main:app", host="127.0.0.1", port=port, log_level="warning")
 
 
 if __name__ == "__main__":
+    import sys as _sys
+    _sys.modules.setdefault("api.main", _sys.modules["__main__"])
     main()

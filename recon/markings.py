@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 
 import numpy as np
-from shapely.geometry import shape
+from shapely.geometry import shape  # noqa: I001
 
 from twin.geo import DATA, utm_to_ll
 
@@ -25,13 +25,13 @@ def build(enu, yard) -> dict:
         slots.append([sid, str(yard.slot_type[i]), str(yard.slot_status_conf[i]), int(bool(yard.reachable[i])),
                       _r(zip(x, y))])
     ann = json.loads((DATA / "yard_annotations.geojson").read_text())
-    lanes, zones, points, bays, loading = [], [], [], [], []
+    lanes, zones, points, bays, loading, raw_lanes = [], [], [], [], [], []
     boundary = None
     for f in ann["features"]:
         k = f["properties"]["kind"]
         g = shape(f["geometry"])
         if k == "lane":
-            lanes.append(_r(to_enu(enu, g).coords))
+            raw_lanes.append(dict(geom=to_enu(enu, g)))
         elif k == "parking_zone":
             ge = to_enu(enu, g)
             for p in (ge.geoms if ge.geom_type == "MultiPolygon" else [ge]):
@@ -53,6 +53,14 @@ def build(enu, yard) -> dict:
         elif g.geom_type == "Point":
             x, y, _ = enu.forward(g.x, g.y)
             points.append(dict(kind=k, xy=[round(float(x), 2), round(float(y), 2)]))
+    # lanes as routed: the parts running through parking slots are cut out (twin/graph.py clip_lanes)
+    from shapely.geometry import Polygon
+    from twin.geo import config
+    from twin.graph import clip_lanes
+    tol = config().get("graph", {}).get("slot_tol_m", 1.0)
+    if tol is not None:
+        raw_lanes, _ = clip_lanes(raw_lanes, [Polygon(s[4]) for s in slots], tol)
+    lanes = [_r(ln["geom"].coords) for ln in raw_lanes]
     alt = []
     p = DATA / "layouts" / "optimized_90b2.geojson"
     if p.exists():

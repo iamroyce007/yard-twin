@@ -1,6 +1,6 @@
-# yard-twin: finished-vehicle yard digital twin (MVP)
+# Digital Twin of RNAIPL OBL Yard
 
-A digital twin of the finished-vehicle yard at Sennakuppam, SIPCOT Oragadam (seed 12.831496, 79.944616). It covers:
+MVP digital twin of the finished-vehicle OBL (outbound logistics) yard of RNAIPL (Renault Nissan Automotive India Pvt Ltd), at Sennakuppam, SIPCOT Oragadam (seed 12.831496, 79.944616). It covers:
 
 - VIN-based slot allocation
 - FIFO picking
@@ -24,16 +24,36 @@ Re-record with `python tools/demo/record_demo.py` while the API runs on port 802
 ## Run
 
 ```bash
-python -m pip install -r requirements.txt     # Python 3.11
+python -m pip install -r requirements.txt     # Python 3.11 to 3.13 (run.py also installs anything missing)
 python run.py --build      # builds what is missing, then starts everything
 ```
 
-- Live twin (2D map, KPIs, trucks, alerts, VIN search, what-if): http://127.0.0.1:8020
-- 3D view: http://127.0.0.1:8020/3d
-- Operations console and GIS editor: http://127.0.0.1:8020/ops
-- Annotation editor: http://127.0.0.1:8010
+`requirements-detect.txt` (torch, ultralytics) is only for re-running the Phase 1 slot detection; the twin does not need it.
+If anything fails, the page shows the reason and the file and line, and the full trace is in `data/logs/errors.log`.
 
-`make run` does the same; Windows needs no make. `python -m pytest` runs the 139 tests.
+**One server, one page: http://127.0.0.1:8020**
+
+- Top: a big **Start / Pause** button, speed buttons (1× to 600×), the simulated plant clock, the demo/live badge,
+  the view switch (**Map**, **Split**, **3D**), undo and redo.
+- Live KPI strip: cars in the yard, incoming and outgoing today, trucks in the yard, trucks loading, free drivers,
+  free slots and occupancy, truck turnaround, closures and alerts. It refreshes every 2 s.
+- Stage: the 2D map (slots coloured live, moving cars, trucks, paths, closures) and the reconstructed 3D world of
+  the whole plant (assembly halls, test track, yard, roads, trees, shadows), side by side in Split. The plan board
+  for the selected truck sits at the bottom: carrier decks, driver timeline and load sequence (▴ opens it).
+- Sidebar, 7 tabs: **Overview** · **Trucks** (1 create a truck of any capacity, 2 add its cars one by one: Add best car,
+  Pick on map, a model or a VIN, 3 Dispatch and watch it load) · **Cars** · **Closures** · **Routes** · **Layout** (GIS
+  editor) · **More** (simulation, mode, user and role, drivers, conflicts and audit).
+- 3D view: **▶ Simulate a drive** panel on the left: 1 choose a car (click it, type part of its VIN, or 🎲 Any car),
+  2 choose Bay B1 / B2 / B3 / Exit gate, 3 press ▶ Simulate and watch it drive (camera follows). Also a 6-car demo.
+- VIN fields everywhere (search, truck "Add VIN", Cars tab, defects, routes with `vin:`) suggest cars as you type:
+  any part of the VIN works (the last 4 to 6 digits are enough), and close matches are shown when a character is
+  wrong or O was typed for 0. Click, or use ↑ ↓ Enter, to fill the field; 📋 copies a VIN. A car you click on the map,
+  in a popup or in a list becomes the **selected car** (chip under the search box: copy it, or ＋ load it on the open
+  truck), and it is offered first the next time you click into any VIN field. The dropdown can also pick the car on the map.
+
+The old addresses `/ops`, `/loading` and `/3d` open the same page. The raw annotation editor is optional:
+`python run.py --annotator` (port 8010). `make run` does the same; Windows needs no make. `python -m pytest` runs the 147 tests.
+With the server running, `python tools/audit_live.py` checks the MVP list end to end over HTTP (PASS / FAIL per item).
 
 ## Results (synthetic demand, 30 days; details in reports/)
 
@@ -48,7 +68,7 @@ python run.py --build      # builds what is missing, then starts everything
 
 Capacity (reports/capacity.md):
 
-- 9,324 imagery slots, of which 8,387 are usable after de-duplication and reachability
+- 9,324 imagery slots, of which 8,453 are usable after de-duplication (all reachable since the 2026-12-21 lane clipping; 8,387 before)
 - effective capacity: 7,548 slots (90 %)
 - optimised re-striping: about 9,300 slots
 - dispatch throughput: about 1,830 cars/day (limited by drivers)
@@ -87,6 +107,9 @@ tests/           50 tests (allocation, FIFO, routing, tracking, ENU, snapshot, e
 
 ```bash
 python -m twin.yard_model          # after editing annotations
+python -m twin.layout_check        # same slots / rows / lanes in annotations, 2D map, routing and 3D -> reports/layout_check.md
+python -m twin.route_check         # do planned drives run over parked cars? -> data/twin/route_check.json
+python -m twin.eta --n 300          # route estimate: distance checks, time to reach, ETA (docs/ETA.md)
 python -m sim.generate             # synthetic data
 python -m sim.simulate --compare   # 30-day comparison
 python -m capacity.layout_optimizer && python -m capacity.effective

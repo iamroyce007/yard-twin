@@ -1,0 +1,227 @@
+{
+  "routes": 300,
+  "all_checks_pass": 290,
+  "lane_conflict_bays": 630,
+  "checks": {
+    "distance re-measured from the path": {
+      "ok": 300,
+      "warn": 0,
+      "fail": 0
+    },
+    "not shorter than the straight line": {
+      "ok": 300,
+      "warn": 0,
+      "fail": 0
+    },
+    "close to the shortest distance on the lanes": {
+      "ok": 300,
+      "warn": 0,
+      "fail": 0
+    },
+    "speed within every lane's limit": {
+      "ok": 300,
+      "warn": 0,
+      "fail": 0
+    },
+    "reversing within the reverse limit": {
+      "ok": 300,
+      "warn": 0,
+      "fail": 0
+    },
+    "cornering within comfort": {
+      "ok": 300,
+      "warn": 0,
+      "fail": 0
+    },
+    "time consistent with distance": {
+      "ok": 300,
+      "warn": 0,
+      "fail": 0
+    },
+    "never over another parking slot": {
+      "ok": 209,
+      "warn": 81,
+      "fail": 10
+    }
+  },
+  "route_m": {
+    "min": 70.5,
+    "p50": 1256.95,
+    "p90": 1808.1,
+    "max": 2624.6
+  },
+  "detour_pct": {
+    "min": -13.0,
+    "p50": 0.1,
+    "p90": 1.11,
+    "max": 10.9
+  },
+  "circuity": {
+    "min": 1.13,
+    "p50": 1.71,
+    "p90": 2.94,
+    "max": 15.79
+  },
+  "remeasure_err_m": {
+    "min": 0.0,
+    "p50": 0.0,
+    "p90": 0.1,
+    "max": 0.2
+  },
+  "avg_speed_kmh": {
+    "min": 8.2,
+    "p50": 10.5,
+    "p90": 10.9,
+    "max": 11.6
+  },
+  "p50_s": {
+    "min": 97.9,
+    "p50": 529.15,
+    "p90": 742.46,
+    "max": 1049.0
+  },
+  "range_p90_minus_p10_s": {
+    "min": 23.9,
+    "p50": 129.6,
+    "p90": 195.26,
+    "max": 288.0
+  },
+  "worst_detour": [
+    {
+      "slot": "Z02-R15-037",
+      "bay": "B3",
+      "model": "Triber",
+      "route_m": 738.4,
+      "shortest_m": 665.7,
+      "straight_m": 362.2,
+      "detour_pct": 10.9,
+      "circuity": 2.04,
+      "remeasure_err_m": 0.1,
+      "drive_s": 244.1,
+      "p10_s": 297.1,
+      "p50_s": 330.3,
+      "p90_s": 371.0,
+      "avg_kmh": 10.9,
+      "valid": true
+    },
+    {
+      "slot": "Z02-R15-030",
+      "bay": "B2",
+      "model": "Triber",
+      "route_m": 775.1,
+      "shortest_m": 702.8,
+      "straight_m": 419.4,
+      "detour_pct": 10.3,
+      "circuity": 1.85,
+      "remeasure_err_m": 0.0,
+      "drive_s": 256.6,
+      "p10_s": 310.8,
+      "p50_s": 345.6,
+      "p90_s": 390.7,
+      "avg_kmh": 10.9,
+      "valid": true
+    },
+    {
+      "slot": "Z02-R15-032",
+      "bay": "B2",
+      "model": "Kiger",
+      "route_m": 780.4,
+      "shortest_m": 707.9,
+      "straight_m": 414.3,
+      "detour_pct": 10.2,
+      "circuity": 1.88,
+      "remeasure_err_m": 0.0,
+      "drive_s": 259.3,
+      "p10_s": 311.1,
+      "p50_s": 350.6,
+      "p90_s": 395.5,
+      "avg_kmh": 10.8,
+      "valid": true
+    },
+    {
+      "slot": "Z01-R23-078",
+      "bay": "B3",
+      "model": "Triber",
+      "route_m": 1357.5,
+      "shortest_m": 1240.5,
+      "straight_m": 697.4,
+      "detour_pct": 9.4,
+      "circuity": 1.95,
+      "remeasure_err_m": 0.1,
+      "drive_s": 450.4,
+      "p10_s": 492.4,
+      "p50_s": 548.6,
+      "p90_s": 633.2,
+      "avg_kmh": 10.8,
+      "valid": true
+    },
+    {
+      "slot": "Z01-R23-063",
+      "bay": "B1",
+      "model": "Triber",
+      "route_m": 1412.8,
+      "shortest_m": 1297.3,
+      "straight_m": 810.3,
+      "detour_pct": 8.9,
+      "circuity": 1.74,
+      "remeasure_err_m": 0.0,
+      "drive_s": 473.4,
+      "p10_s": 511.3,
+      "p50_s": 574.0,
+      "p90_s": 641.2,
+      "avg_kmh": 10.7,
+      "valid": true
+    },
+    {
+      "slot": "Z08-R08-017",
+      "bay": "B2",
+      "model": "Duster",
+      "route_m": 550.9,
+      "shortest_m": 510.6,
+      "straight_m": 291.6,
+      "detour_pct": 7.9,
+      "circuity": 1.89,
+      "remeasure_err_m": 0.0,
+      "drive_s": 184.8,
+      "p10_s": 240.3,
+      "p50_s": 271.6,
+      "p90_s": 304.4,
+      "avg_kmh": 10.7,
+      "valid": true
+    },
+    {
+      "slot": "Z08-R08-003",
+      "bay": "B2",
+      "model": "Kwid",
+      "route_m": 510.5,
+      "shortest_m": 476.4,
+      "straight_m": 327.2,
+      "detour_pct": 7.1,
+      "circuity": 1.56,
+      "remeasure_err_m": 0.0,
+      "drive_s": 166.6,
+      "p10_s": 219.0,
+      "p50_s": 243.9,
+      "p90_s": 270.0,
+      "avg_kmh": 11.0,
+      "valid": true
+    },
+    {
+      "slot": "Z01-R02-007",
+      "bay": "B2",
+      "model": "Triber",
+      "route_m": 1288.1,
+      "shortest_m": 1203.5,
+      "straight_m": 943.5,
+      "detour_pct": 7.0,
+      "circuity": 1.37,
+      "remeasure_err_m": 0.0,
+      "drive_s": 435.2,
+      "p10_s": 478.3,
+      "p50_s": 542.4,
+      "p90_s": 609.9,
+      "avg_kmh": 10.7,
+      "valid": true
+    }
+  ]
+}

@@ -6,7 +6,9 @@
    + a gear-change (cusp) penalty. Rules:
      - lanes are driven forward only, in their allowed direction(s) (graph edges);
      - reverse gear only on slot/point access edges (backing out of a slot, docs/ASSUMPTIONS F9);
-     - no U-turn on a lane (heading change > `max_turn_deg` in forward gear is not expanded);
+     - no U-turn on a lane (heading change > `max_turn_deg` in forward gear) unless there is no other way
+       out (a dead end, or a one-way loop that only leads back): then it is a three-point turn costing
+       `turnaround_penalty_s` (set it to null to forbid);
      - heuristic = straight-line distance / fastest lane speed (admissible).
 2. Smoothing: the node polyline is simplified, then every corner is filleted with an arc of the
    model's minimum turning radius (turning circle / 2). Where a corner has too little room the arc is
@@ -104,6 +106,7 @@ def search(G, src, dst, P: dict, start_heading: float | None = None, allowed=Non
     h = lambda n: math.hypot(XY[n][0] - tx, XY[n][1] - ty) / vmax   # noqa: E731
     pen = P["turn_penalty_s_per_rad"]
     maxturn = P["max_turn_deg"]
+    uturn = P.get("turnaround_penalty_s", 60.0)
     HD = C["hd"]
 
     def car_heading(u, v, gear):
@@ -149,7 +152,9 @@ def search(G, src, dst, P: dict, start_heading: float | None = None, allowed=Non
                     else:
                         turn = _ang(hin, hout)
                         if turn > maxturn and kind != "access":
-                            continue
+                            if uturn is None:
+                                continue
+                            cost += uturn                 # turn around (three-point turn): last resort
                     cost += pen * math.radians(turn)
                 ns = (n, m, ng)
                 ng_cost = g[s] + cost
@@ -159,6 +164,95 @@ def search(G, src, dst, P: dict, start_heading: float | None = None, allowed=Non
                     tie += 1
                     heapq.heappush(pq, (ng_cost + h(m), tie, ns))
     raise ValueError(f"no driveable path from {src} to {dst}")
+
+
+# ============================================================================ keep to the middle of the aisle
+def _obstacles(G):
+    """Parked-car footprints (slots shrunk 0.4 m) stored on the graph by twin/yard_model.py, with an STRtree."""
+    c = _cache(G)
+    if "obs" not in c:
+        polys = G.graph.get("slot_obs") or []
+        from shapely.strtree import STRtree
+        c["obs"] = (polys, STRtree(polys) if polys else None)
+    return c["obs"]
+
+
+def _centre(G, pts, half_w: float, step: float = 2.0, reach: float = 7.0, keep_m: float = 5.0):
+    """Shift a forward run sideways so the car keeps clear of parked cars: lanes are digitised roughly
+    and often hug one row. Every `step` m, probe `reach` m left and right for the nearest slot; with
+    cars on both sides go to the middle of the gap, with cars on one side keep `half_w` + 0.5 m from them
+    (at most 3 m shift). The first and last `keep_m` m stay put (they join the slot / bay access)."""
+    polys, tree = _obstacles(G)
+    if tree is None or len(pts) < 2:
+        return pts
+    import shapely
+    P0 = np.asarray(pts, float)
+    seg = np.hypot(*np.diff(P0, axis=0).T)
+    cum = np.concatenate([[0.0], np.cumsum(seg)])
+    L = float(cum[-1])
+    if L < 2 * keep_m + step:
+        return pts
+    n = int(L // step)
+    ss = np.linspace(0.0, L, n + 1)
+    X = np.interp(ss, cum, P0[:, 0]); Y = np.interp(ss, cum, P0[:, 1])
+    ta, tb = np.clip(ss - 1.0, 0, L), np.clip(ss + 1.0, 0, L)
+    tx = np.interp(tb, cum, P0[:, 0]) - np.interp(ta, cum, P0[:, 0])
+    ty = np.interp(tb, cum, P0[:, 1]) - np.interp(ta, cum, P0[:, 1])
+    tl = np.hypot(tx, ty); tl[tl == 0] = 1.0
+    NX, NY = -ty / tl, tx / tl                                     # left normal
+    # five probes across the road spread over the car's length (a probe that slips between two parked cars
+    # would otherwise see a free row); all report to the same station
+    TX, TY = tx / tl, ty / tl
+    lines, own = [], []
+    for d in (-2.2, -1.1, 0.0, 1.1, 2.2):
+        cx, cy = X + TX * d, Y + TY * d
+        lines.append(np.stack([np.stack([cx - NX * reach, cy - NY * reach], 1), np.stack([cx + NX * reach, cy + NY * reach], 1)], 1))
+        own.append(np.arange(n + 1))
+    probes = shapely.linestrings(np.concatenate(lines))
+    own = np.concatenate(own)
+    pi, qi = tree.query(probes, predicate="intersects")
+    want = half_w + 0.5
+    o = np.zeros(n + 1)
+    if len(pi):
+        # along each probe: the stretches covered by parked cars -> free gaps -> the nearest place with
+        # `want` m clearance either side (or the middle of the widest nearby gap if none is that wide)
+        parr = np.asarray(polys, dtype=object)
+        hits = shapely.intersection(parr[qi], probes[pi])
+        parts = shapely.get_parts(hits)
+        owner = np.repeat(own[pi], shapely.get_num_geometries(hits))
+        cc, ci = shapely.get_coordinates(parts, return_index=True)
+        k = owner[ci]
+        side = (cc[:, 0] - X[k]) * NX[k] + (cc[:, 1] - Y[k]) * NY[k]
+        cover = {}
+        for j in range(0, len(side) - 1):
+            if ci[j] == ci[j + 1]:
+                a, b = sorted((side[j], side[j + 1]))
+                cover.setdefault(int(k[j]), []).append((a, b))
+        for i, iv in cover.items():
+            iv.sort()
+            gaps, cur = [], -reach
+            for a, b in iv:
+                if a > cur:
+                    gaps.append((cur, a))
+                cur = max(cur, b)
+            if cur < reach:
+                gaps.append((cur, reach))
+            best = None
+            for a, b in gaps:
+                if b - a <= 0.2:
+                    continue
+                t = min(max(0.0, a + want), b - want) if b - a >= 2 * want else (a + b) / 2
+                key = (b - a < 2 * want, abs(t))                  # wide enough first, then nearest
+                if best is None or key < best[0]:
+                    best = (key, t)
+            o[i] = best[1] if best else 0.0
+    o = np.clip(o, -3.0, 3.0)
+    o = np.convolve(np.pad(o, 2, mode="edge"), np.ones(5) / 5, mode="valid")
+    ramp = np.clip((np.minimum(ss, L - ss) - keep_m) / keep_m, 0.0, 1.0)
+    X, Y = X + NX * o * ramp, Y + NY * o * ramp
+    out = list(zip(X.tolist(), Y.tolist()))
+    out[0], out[-1] = tuple(pts[0]), tuple(pts[-1])
+    return out
 
 
 # ============================================================================ smoothing
@@ -320,6 +414,17 @@ def trajectory(G, leg: Leg, P: dict, t0: float = 0.0) -> Trajectory:
     runs = _polyline(G, leg)
     enu = _enu()
     for ri, run in enumerate(runs):
+        if run["gear"] == "F" and G.graph.get("slot_obs"):
+            c = _centre(G, run["pts"], P.get("width_m", 1.8) / 2)
+            if c is not run["pts"]:
+                # speed limit per new segment: the limit of the original segment at the same distance along the
+                # run (the centred points are evenly spaced along it). Not the slowest of the whole run: a run
+                # that starts on a 5 km/h slot access would otherwise be driven at 5 km/h all the way.
+                P0 = np.asarray(run["pts"], float)
+                cum = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(P0, axis=0).T))])
+                ss = np.linspace(0.0, cum[-1], len(c))
+                k = np.clip(np.searchsorted(cum, (ss[:-1] + ss[1:]) / 2, side="right") - 1, 0, len(run["lim"]) - 1)
+                run = dict(run, pts=c, lim=[run["lim"][q] for q in k])
         pts, lim = _simplify(run["pts"], run["lim"])
         if len(pts) < 2:
             continue

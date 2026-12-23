@@ -110,12 +110,13 @@ graph:
   snap_m: 4.0              # lane ends this close to another lane are joined
   obstruction_tol_m: 2.0   # a lane segment running this far through an obstruction is removed
   max_access_m: 45.0       # slot -> nearest lane access edge, at most this long
+  slot_tol_m: 1.0          # a lane running this far through parking slots is clipped out of them (it would drive over parked cars)
   bridge_max_m: 80.0       # join disconnected lane pieces to the main network up to this gap (flagged inferred)
 
 sim:                       # synthetic data + simulation (Phase 3-5); ASSUMPTIONS.md section E
   start: "2026-11-02T00:00:00"
   days: 30
-  usable_slots: 8387          # reachable slots after overlap de-duplication (data/twin/validation.json)
+  usable_slots: 8453          # reachable slots after overlap de-duplication (data/twin/validation.json; 8387 before lanes through slots were clipped)
   target_occupancy: 0.75   # sizes daily arrivals = occupancy x slots / mean dwell (clipped to the range)
   arrivals_per_day: null   # set a number to override
   arrivals_per_day_range: [600, 900]
@@ -152,8 +153,8 @@ sim:                       # synthetic data + simulation (Phase 3-5); ASSUMPTION
   p_wrong_slot: 0.004     # chance a driver parks in a neighbouring slot (exercises wrong-slot alerts)
 
 manual_loading:            # trucks whose VINs the user types in (web/loading.html, POST /loading/plan)
-  trucks: 7
-  cars_per_truck: 7
+  trucks: 0                 # 0 = no limit: add as many trucks as needed
+  cars_per_truck: 0         # 0 = no limit beyond each truck's own capacity (default 7, any size allowed)
   auto_substitute: true     # an unusable entered VIN is replaced by the best free car of the same spec
   fifo_window_h: 24         # cars built within this many hours of the oldest count as equally old -> nearest wins
 
@@ -216,7 +217,8 @@ drive:                     # Phase 5 driving model (twin/drive.py). Values from 
   turning_circle_default_m: 10.86     # docs/ASSUMPTIONS F9
   turn_penalty_s_per_rad: 2.0         # A* cost per radian of heading change at a node
   cusp_penalty_s: 6.0                 # stop + gear change
-  max_turn_deg: 135.0                 # sharper forward turns at a lane node are not allowed (no U-turns)
+  max_turn_deg: 135.0                 # sharper forward turns at a lane node are not allowed (no U-turns) ...
+  turnaround_penalty_s: 60.0          # ... except as a last resort (dead end): a three-point turn costing this
   step_m: 0.5                         # trajectory sample spacing
   wheel_r_m: 0.31                     # wheel spin only (visual)
   roll_deg_per_ms2: 0.9               # body roll per m/s2 of lateral acceleration (visual)

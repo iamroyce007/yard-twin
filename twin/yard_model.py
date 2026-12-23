@@ -92,8 +92,14 @@ class YardModel:
         return [[round(float(a), 7), round(float(b), 7)] for a, b in zip(lon, lat)]
 
 
+GRAPH_VERSION = 2       # bump when twin/graph.py changes how the network is built (2: lanes clipped out of slots)
+
+
 def _hash() -> str:
-    return hashlib.sha1(ANN.read_bytes()).hexdigest()[:12]
+    # the cached model (data/twin/yard_model.pkl) is rebuilt when the annotations, the graph settings or the
+    # graph code version change
+    extra = json.dumps([GRAPH_VERSION, config().get("graph", {})], sort_keys=True).encode()
+    return hashlib.sha1(ANN.read_bytes() + extra).hexdigest()[:12]
 
 
 def _heading(poly) -> float:
@@ -157,6 +163,8 @@ def build() -> YardModel:
     if one_way_on():                      # one-way circulation plan (twin/oneway.py), default since 2026-12-10
         from twin.oneway import apply
         yg = apply(yg, next(p["key"] for p in pts if p["key"][0] == "entry_gate"))
+    # parked-car footprints for twin/drive.py (trajectories keep to the middle of the aisle)
+    yg.G.graph["slot_obs"] = [s["poly"].buffer(-0.4) for s in slots]
     S = len(slots)
     slot_node = np.array([yg.idx(("slot", s["slot_id"])) for s in slots])
     bays = sorted(p["key"][1] for p in pts if p["key"][0] == "obl_bay")

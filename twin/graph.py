@@ -7,7 +7,12 @@ bridge edges that join disconnected lane pieces (flagged `inferred`).
 
 Lane noding: every lane is split at crossings with other lanes, at points where another lane's end
 comes within `snap_m`, and at slot / point access points. Segments running through an obstruction
-for more than `obstruction_tol_m` are removed.
+(more than 3 m inside its outline) for more than `obstruction_tol_m` are removed. Lanes that run through parking slots (a car on them would drive over parked cars; mostly OSM service
+ways traced across the rows) are clipped first: when more than `slot_tol_m` of a lane runs deep inside slots (over 1 m from
+their edges: a lane that only grazes the end of a row stays whole), the parts inside the slots (grown by 0.3 m)
+are cut out; pieces shorter than 2 m, and pieces under 15 m cut at both ends with parked cars on both sides
+(gaps inside a block), are dropped. Inferred
+bridges and slot access edges avoid slots too.
 
 Fast queries use a scipy CSR matrix (Dijkstra in C); networkx is kept for inspection.
 """
@@ -64,6 +69,42 @@ def _key(x: float, y: float) -> tuple[float, float]:
     return (round(x, 1), round(y, 1))
 
 
+def clip_lanes(lanes: list[dict], slot_polys: list, slot_tol: float = 1.0) -> tuple[list[dict], float]:
+    """Cut lanes out of parking slots (any metric frame: UTM for routing, local ENU for the 3D world).
+    lanes: dicts with `geom` (LineString) and any other keys, which are copied to every kept piece.
+    A lane with more than `slot_tol` m deep inside slots (over 1 m from their edges) loses its parts inside
+    the slots grown by 0.3 m; pieces under 2 m, and pieces under 15 m cut at both ends with parked cars on
+    both sides, are dropped. Kept pieces carry `cut_ends` (0 / -1: that end stops at a parked car) and
+    `clipped` (True if the lane was cut). Returns (lanes, metres removed). Used by the routing graph, the
+    2D map (/yard/static) and the 3D world (recon/world.py, recon/markings.py), so all show the same roads."""
+    from shapely.ops import unary_union
+    from shapely.prepared import prep
+    deep = unary_union([p.buffer(-1.0) for p in slot_polys])     # well inside a slot, not grazing its end
+    cut = unary_union([p.buffer(0.3) for p in slot_polys])
+    deep_prep = prep(deep)
+    edge = cut.boundary
+    kept, clipped_m = [], 0.0
+    for ln in lanes:
+        g = ln["geom"]
+        if not deep_prep.intersects(g) or g.intersection(deep).length <= slot_tol:
+            kept.append(ln)
+            continue
+        rest = g.difference(cut)
+        clipped_m += g.length - rest.length
+        for part in getattr(rest, "geoms", [rest]):
+            if part.geom_type != "LineString" or part.length < 2.0:
+                continue
+            ends = {q for q in (0, -1) if Point(part.coords[q]).distance(edge) < 0.05}
+            # a short piece cut at both ends lies between parked cars (inside a block): not a road
+            if len(ends) == 2 and part.length < 15.0:
+                zone = part.buffer(2.5)
+                if zone.intersection(cut).area > 0.55 * zone.area:
+                    continue
+            # ends cut at a parked car are dead ends: they must not snap across the gap (through the car)
+            kept.append(dict(ln, geom=part, cut_ends=ends, clipped=True))
+    return kept, clipped_m
+
+
 def build(lanes: list[dict], slots: list[dict], points: list[dict], obstructions, cfg: dict) -> YardGraph:
     """lanes: dict(geom=LineString utm, direction, speed_kmh, lane_id)
     slots:  dict(slot_id, centroid=(x,y), poly)
@@ -72,6 +113,12 @@ def build(lanes: list[dict], slots: list[dict], points: list[dict], obstructions
     obs_tol = cfg.get("obstruction_tol_m", 2.0)
     max_access = cfg.get("max_access_m", 45.0)
     bridge_max = cfg.get("bridge_max_m", 80.0)
+    slot_tol = cfg.get("slot_tol_m", 1.0)
+    slot_block, clipped_m = None, 0.0
+    if slots and "poly" in slots[0] and slot_tol is not None:
+        from shapely.ops import unary_union
+        slot_block = unary_union([s["poly"].buffer(-0.35) for s in slots])
+        lanes, clipped_m = clip_lanes(lanes, [s["poly"] for s in slots], slot_tol)
     lane_geoms = [l["geom"] for l in lanes]
     tree = STRtree(lane_geoms)
     splits: list[list[float]] = [[0.0, g.length] for g in lane_geoms]
@@ -89,7 +136,10 @@ def build(lanes: list[dict], slots: list[dict], points: list[dict], obstructions
                     splits[j].append(lane_geoms[j].project(p))
     # end snapping
     for i, g in enumerate(lane_geoms):
-        for end in (Point(g.coords[0]), Point(g.coords[-1])):
+        for q in (0, -1):
+            if q in lanes[i].get("cut_ends", ()):
+                continue
+            end = Point(g.coords[q])
             for j in tree.query(end.buffer(snap_m)):
                 if j == i:
                     continue
@@ -137,6 +187,11 @@ def build(lanes: list[dict], slots: list[dict], points: list[dict], obstructions
     G = nx.DiGraph()
     removed = 0
     obs_prep = obstructions if obstructions is not None and not obstructions.is_empty else None
+    if obs_prep is not None:
+        # a road along a building's wall (the traced outline is never exact) is not blocked by it: only running
+        # well inside (over 3 m from the outline) counts
+        inner = obs_prep.buffer(-3.0)
+        obs_prep = inner if not inner.is_empty else obs_prep
     for i, g in enumerate(lane_geoms):
         ds = sorted(set(round(v, 2) for v in splits[i]))
         sp = lanes[i]["speed_kmh"]
@@ -195,23 +250,35 @@ def build(lanes: list[dict], slots: list[dict], points: list[dict], obstructions
             if not cl:
                 continue
             cxy = np.array([G.nodes[n]["xy"] for n in cl])
-            d, k = kd.query(cxy)
-            a = int(np.argmin(d))
-            if d[a] > bridge_max:
+            kk = min(12, len(main_lane))
+            d, k = kd.query(cxy, k=kk)
+            d, k = d.reshape(len(cl), kk), k.reshape(len(cl), kk)
+            ok = None
+            order = np.argsort(d, axis=None)
+            for flat in order[:400]:
+                a, b = divmod(int(flat), kk)
+                if d[a, b] > bridge_max:
+                    break
+                u, v = cl[a], main_lane[k[a, b]]
+                ln = LineString([G.nodes[u]["xy"], G.nodes[v]["xy"]])
+                if obs_prep is not None and ln.intersection(obs_prep).length > obs_tol:
+                    continue
+                if slot_block is not None and ln.intersection(slot_block).length > slot_tol:
+                    continue
+                ok = (u, v, float(d[a, b]))
+                break
+            if ok is None:
                 continue
-            u, v = cl[a], main_lane[k[a]]
-            ln = LineString([G.nodes[u]["xy"], G.nodes[v]["xy"]])
-            if obs_prep is not None and ln.intersection(obs_prep).length > obs_tol:
-                continue
+            u, v, dist = ok
             for p, q in ((u, v), (v, u)):
-                G.add_edge(p, q, m=float(d[a]), s=float(d[a]) / (10 / 3.6), kind="bridge", inferred=True,
+                G.add_edge(p, q, m=dist, s=dist / (10 / 3.6), kind="bridge", inferred=True,
                            coords=[G.nodes[p]["xy"], G.nodes[q]["xy"]])
             bridges += 1
             joined = True
         if not joined:
             break
 
-    rep = dict(lane_edges_removed_by_obstructions=removed, bridges_inferred=bridges, slots_without_lane=unattached,
+    rep = dict(lane_edges_removed_by_obstructions=removed, lane_m_clipped_through_slots=round(clipped_m, 1) if slot_block is not None else 0, bridges_inferred=bridges, slots_without_lane=unattached,
                snap_edges=len(extra_edges))
     return from_digraph(G, rep)
 

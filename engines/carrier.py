@@ -1,4 +1,4 @@
-"""Deck plan for a 7-car carrier (user, 2026-12-11).
+"""Deck plan for a car carrier: the 7-car layout (user, 2026-12-11), generalised to any size (2026-12-17).
 
 Layout (front to rear): position 1 sits on the head-rack over the cab; positions 2-4 on the trailer's upper
 deck; positions 5-7 on the lower deck. Cars drive up the rear ramp, so the upper deck is filled first,
@@ -50,22 +50,36 @@ def body_height(body: str) -> float | None:
     return _H.get((body or "").upper())
 
 
-def deck_plan(cars: list[dict]) -> list[dict]:
+def decks(capacity: int) -> tuple[tuple[int, ...], tuple[int, ...]]:
+    """Positions on the upper and lower deck for a carrier of any size. The 7-car layout stays
+    (1 head-rack + 2-4 upper, 5-7 lower); other sizes split the same way: the upper deck takes the
+    larger half, front to rear, then the lower deck. A carrier of 3 or fewer has one deck."""
+    c = max(1, int(capacity))
+    if c <= 3:
+        return tuple(range(1, c + 1)), ()
+    up = c - c // 2
+    return tuple(range(1, up + 1)), tuple(range(up + 1, c + 1))
+
+
+def deck_plan(cars: list[dict], capacity: int | None = None) -> list[dict]:
     """cars: in typed order, each with body_type. Returns the same dicts in LOADING order, each given
-    deck_pos (1..7), deck ('head'|'upper'|'lower') and load_seq (1..n)."""
+    deck_pos (1..capacity), deck ('head'|'upper'|'lower'|'single') and load_seq (1..n).
+    capacity defaults to 7 (the standard carrier) or the number of cars when there are more."""
     n = len(cars)
-    if n > len(UPPER) + len(LOWER):
-        raise ValueError("a 7-car carrier takes at most 7 cars")
-    n_low = max(0, n - len(UPPER))
+    cap = int(capacity) if capacity else max(7, n)
+    upper, lower = decks(cap)
+    if n > len(upper) + len(lower):
+        raise ValueError(f"a {cap}-car carrier takes at most {cap} cars")
+    n_low = max(0, n - len(upper))
     idx = list(range(n))
     low = set(sorted(idx, key=lambda i: (-car_height(cars[i]), -i))[:n_low])
     order = [i for i in idx if i not in low] + [i for i in idx if i in low]
     out = []
-    up_pos, lo_pos = iter(UPPER), iter(LOWER)
+    up_pos, lo_pos = iter(upper), iter(lower)
     for seq, i in enumerate(order, 1):
         d = cars[i]
         pos = next(lo_pos) if i in low else next(up_pos)
-        d.update(deck_pos=pos, deck="head" if pos == 1 else ("upper" if pos in UPPER else "lower"), load_seq=seq,
-                 height_m=car_height(d) or None)
+        deck = ("single" if not lower else "head" if pos == 1 and cap >= 7 else "upper" if pos in upper else "lower")
+        d.update(deck_pos=pos, deck=deck, load_seq=seq, height_m=car_height(d) or None)
         out.append(d)
     return out

@@ -22,3 +22,4 @@ data/3d/cars/external/
 # operations layer runtime state (overlay is kept: delete it to clear all closures)
 data/ops/ops.db*
 data/ops/assets/
+data/logs/

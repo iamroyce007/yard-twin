@@ -76,8 +76,11 @@ def test_no_u_turn_on_lane_reverse_only_on_access(P):
     G.add_node(("slot", "far"), xy=(-5.0, 0.0), kind="slot")
     G.add_edge(("slot", "far"), a, m=5.0, s=3.6, kind="access", coords=[(-5.0, 0.0), a])
     G.add_edge(a, ("slot", "far"), m=5.0, s=3.6, kind="access", coords=[a, (-5.0, 0.0)])
-    with pytest.raises(ValueError):                    # facing east at a dead end: no U-turn on a lane
-        drive.search(G, b, ("slot", "far"), P, start_heading=90.0)
+    strict = dict(P, turnaround_penalty_s=None)
+    with pytest.raises(ValueError):                    # facing east at a dead end: no U-turn on a lane ...
+        drive.search(G, b, ("slot", "far"), strict, start_heading=90.0)
+    leg = drive.search(G, b, ("slot", "far"), P, start_heading=90.0)   # ... unless as a costly three-point turn
+    assert leg.cost_s >= P.get("turnaround_penalty_s", 60.0)
     G = grid()
     slot(G, ("slot", "S1"), (30.0, 35.5), (30.0, 30.0))
     # parked nose-in (facing north, away from the lane): leaving must start in reverse

@@ -20,6 +20,8 @@ Cars added to a truck while it is loading (a transfer) are fetched in the same l
 """
 from __future__ import annotations
 
+import contextlib
+import copy
 import uuid
 
 import numpy as np
@@ -31,6 +33,7 @@ from engines.state import V_LOADED, V_PARKED, V_PICKED, V_SHIPPED
 from . import affinity as AF
 from .store import now_iso
 
+MAX_CAPACITY = 40            # any carrier size up to this (sanity bound, not a layout rule)
 ACTIVE = ("PLANNED", "ARRIVING", "DELAYED", "WAITING", "AT_BAY", "LOADING", "ROUTE_BLOCKED")
 
 
@@ -68,6 +71,8 @@ class TruckBoard:
     def plan(self, spec: dict, user: str = "system") -> dict:
         ctx, st, y = self.ctx, self.ctx.st, self.ctx.yard
         cap = int(spec.get("capacity") or 7)
+        if not 1 <= cap <= MAX_CAPACITY:
+            raise ValueError(f"capacity must be 1..{MAX_CAPACITY}")
         n = int(spec.get("n_cars") or cap)
         if not 1 <= n <= cap:
             raise ValueError(f"number of cars must be 1..{cap} (truck capacity)")
@@ -84,7 +89,7 @@ class TruckBoard:
             sel = AF.select(ctx, b, n, lines, spec.get("weights"), exclude)
             if not sel["chosen"]:
                 continue
-            sch = self.schedule(b, [v for _, v in sel["chosen"]], tid)
+            sch = self.schedule(b, [v for _, v in sel["chosen"]], tid, cap)
             key = (len(sel["shortages"]), -len(sel["chosen"]), sch["makespan_s"])
             if best is None or key < best[0]:
                 best = (key, b, sel, sch)
@@ -112,7 +117,7 @@ class TruckBoard:
         ctx.audit.record(user, "-", "truck.plan", tid, bay=bay, vins=[c["vin"] for c in cars])
         return self.public(t)
 
-    def schedule(self, bay: str, vidx: list[int], tid: str) -> dict:
+    def schedule(self, bay: str, vidx: list[int], tid: str, capacity: int | None = None) -> dict:
         """Deck order + driver schedule for cars at a bay, on rule-aware distances."""
         from engines.carrier import deck_plan
         ctx, st, y = self.ctx, self.ctx.st, self.ctx.yard
@@ -120,7 +125,7 @@ class TruckBoard:
         rows = [dict(vin=st.vin[v], model=st.v_model[v], variant=st.v_variant[v], colour=st.v_colour[v],
                      body_type=st.v_body[v], slot_id=y.slot_ids[int(st.v_slot[v])] if st.v_slot[v] >= 0 else None) for v in vidx]
         try:
-            rows = deck_plan(rows) if len(rows) <= 7 else [dict(r, load_seq=i + 1, deck_pos=i + 1) for i, r in enumerate(rows)]
+            rows = deck_plan(rows, capacity)
         except ValueError:
             rows = [dict(r, load_seq=i + 1, deck_pos=i + 1) for i, r in enumerate(rows)]
         dm, ds = ctx.bay_distances(bay)
@@ -149,8 +154,11 @@ class TruckBoard:
         for k, r in enumerate(routes):
             for i in r:
                 j = jobs[i]
+                row = next((x for x in rows if x["vin"] == j.vin), {})
                 cars.append(dict(vin=j.vin, slot_id=j.slot_id, load_seq=j.load_seq,
-                                 deck_pos=next((x.get("deck_pos") for x in rows if x["vin"] == j.vin), None),
+                                 deck_pos=row.get("deck_pos"), deck=row.get("deck"), model=row.get("model"),
+                                 variant=row.get("variant"), colour=row.get("colour"), body_type=row.get("body_type"),
+                                 start_s=round(sch["arrival"][i] - j.dur_s, 1),
                                  driver_slot=k + 1, eta_at_bay_s=round(sch["arrival"][i], 1), drive_m=round(j.drive_m, 1),
                                  walk_m=round(j.walk_m, 1), relocations=j.relocations))
         cars.sort(key=lambda r: r["load_seq"])
@@ -160,6 +168,167 @@ class TruckBoard:
                                    tat_min=round((to_bay + rp["load_end"] + c["truck_checkout_s"] + back) / 60, 1),
                                    distance_m=round(sum(j.walk_m + j.drive_m for j in jobs), 1),
                                    drivers_available=avail, drivers_needed=need))
+
+    # ------------------------------------------------------------------ builder: trucks and cars one by one
+    def create(self, spec: dict, user: str = "system") -> dict:
+        """An empty truck: cars are then added one at a time (add_car)."""
+        ctx, y = self.ctx, self.ctx.yard
+        cap = int(spec.get("capacity") or 7)
+        if not 1 <= cap <= MAX_CAPACITY:
+            raise ValueError(f"capacity must be 1..{MAX_CAPACITY}")
+        tid = (spec.get("truck_id") or f"T{uuid.uuid4().hex[:5].upper()}").upper().replace(" ", "")
+        if not tid.startswith("T"):
+            tid = "T" + tid
+        if tid in self.t and self.t[tid]["status"] in ACTIVE:
+            raise ValueError(f"truck {tid} already exists")
+        bay = spec.get("bay") or None
+        if bay and bay not in y.bays:
+            raise ValueError(f"unknown bay {bay}")
+        t = dict(truck_id=tid, carrier=spec.get("carrier") or "ops", capacity=cap, n_cars=0, bay=bay, bay_fixed=bool(bay),
+                 status="PLANNED", eta=str(spec.get("eta") or ctx.now_iso())[:19], created=ctx.now_iso(), created_by=user,
+                 cars=[], loaded=[], events=[], drivers=0, driver_shortage=False, predicted=None, shortages=[],
+                 weights=spec.get("weights"), lines=spec.get("lines") or None, replaces=None,
+                 dealer=spec.get("dealer") or "", notes=spec.get("notes") or "")
+        self.t[tid] = t
+        self._log(t, f"created empty ({cap}-car carrier) by {user}")
+        ctx.audit.record(user, "-", "truck.create", tid, capacity=cap, bay=bay)
+        return self.public(t)
+
+    def _editable(self, t):
+        if t["status"] not in ("PLANNED", "DELAYED"):
+            raise ValueError(f"{t['truck_id']} is {t['status']}: cars can only change before the truck arrives")
+
+    def suggest(self, tid: str, k: int = 10, model: str | None = None) -> dict:
+        """Best next cars for this truck: affinity at its bay (or at each bay while it has none)."""
+        ctx = self.ctx
+        t = self.get(tid)
+        bays = [t["bay"]] if t["bay"] else list(ctx.yard.bays)
+        rows = []
+        for b in bays:
+            sc = AF.score(ctx, b, t.get("weights"), model=model or None)
+            rows += [dict(r, bay=b) for r in AF.ranked_rows(ctx, sc, k)]
+        rows.sort(key=lambda r: -r["affinity"])
+        seen, out = set(), []
+        for r in rows:
+            if r["vin"] not in seen:
+                seen.add(r["vin"])
+                out.append(r)
+        return dict(truck_id=tid, bay=t["bay"], room=t["capacity"] - len(t["cars"]), suggestions=out[:k])
+
+    def add_car(self, tid: str, vin: str | None = None, model: str | None = None, user: str = "system") -> dict:
+        """Add one car: a named VIN (checked), or the best car by affinity (optionally of one model)."""
+        ctx, st = self.ctx, self.ctx.st
+        t = self.get(tid)
+        self._editable(t)
+        if len(t["cars"]) >= t["capacity"]:
+            raise ValueError(f"{tid} is full ({t['capacity']} cars): raise its capacity or add another truck")
+        if vin:
+            vin = vin.strip().upper()
+            v = st.vidx.get(vin)
+            if v is None:
+                raise ValueError(f"{vin} is not in the yard")
+            if any(c["vin"] == vin for c in t["cars"]):
+                raise ValueError(f"{vin} is already on {tid}")
+            if v not in set(AF.candidates(ctx).tolist()):
+                other = st.v_reserved_for.get(v)
+                why = (f"promised to {other}" if other else "held for a defect" if v in st.v_defect else
+                       "moving" if v in ctx.busy else "not parked" if st.v_status[v] != V_PARKED else "cut off by a closure")
+                raise ValueError(f"{vin} cannot be loaded: {why}")
+            aff = None
+        else:
+            sug = self.suggest(tid, 1, model)["suggestions"]
+            if not sug:
+                raise ValueError("no loadable car" + (f" of model {model}" if model else "") + " for this truck")
+            vin, aff = sug[0]["vin"], sug[0]["affinity"]
+            v = st.vidx[vin]
+        with self._undo_on_error(t):
+            st.v_reserved_for[v] = tid
+            t["cars"].append(dict(vin=vin, slot_id=ctx.yard.slot_ids[int(st.v_slot[v])], added_by=user, affinity=aff,
+                                  how="manual" if aff is None else "suggested"))
+            self._replan(t)
+        self._log(t, f"{vin} added by {user}")
+        ctx.audit.record(user, "-", "truck.add_car", tid, vin=vin)
+        return self.public(t)
+
+    def remove_car(self, tid: str, vin: str, user: str = "system") -> dict:
+        ctx, st = self.ctx, self.ctx.st
+        t = self.get(tid)
+        self._editable(t)
+        vin = vin.strip().upper()
+        if not any(c["vin"] == vin for c in t["cars"]):
+            raise KeyError(f"{vin} is not on {tid}")
+        with self._undo_on_error(t):
+            t["cars"] = [c for c in t["cars"] if c["vin"] != vin]
+            v = st.vidx.get(vin)
+            if v is not None and st.v_reserved_for.get(v) == tid:
+                st.v_reserved_for.pop(v, None)
+            self._replan(t)
+        self._log(t, f"{vin} removed by {user}")
+        ctx.audit.record(user, "-", "truck.remove_car", tid, vin=vin)
+        return self.public(t)
+
+    def update(self, tid: str, patch: dict, user: str = "system") -> dict:
+        """Change capacity, bay, ETA, carrier, dealer or notes of a truck that has not arrived."""
+        t = self.get(tid)
+        self._editable(t)
+        with self._undo_on_error(t):
+            self._update(t, patch)
+        self.ctx.audit.record(user, "-", "truck.update", tid, **{k: v for k, v in patch.items() if v is not None})
+        return self.public(t)
+
+    def _update(self, t, patch: dict):
+        if patch.get("capacity") is not None:
+            cap = int(patch["capacity"])
+            lo = max(1, len(t["cars"]))
+            if not lo <= cap <= MAX_CAPACITY:
+                raise ValueError(f"capacity must be {lo}..{MAX_CAPACITY} ({len(t['cars'])} cars already on it)")
+            t["capacity"] = cap
+        if "bay" in patch:
+            if patch["bay"] and patch["bay"] not in self.ctx.yard.bays:
+                raise ValueError(f"unknown bay {patch['bay']}")
+            t["bay"], t["bay_fixed"] = (patch["bay"] or None), bool(patch["bay"])
+        for k in ("eta", "carrier", "dealer", "notes"):
+            if patch.get(k) is not None:
+                t[k] = str(patch[k])[:19] if k == "eta" else str(patch[k])
+        self._replan(t)
+
+    @contextlib.contextmanager
+    def _undo_on_error(self, t):
+        """A change that fails half-way (e.g. the planner) leaves the truck and the promised cars exactly as before."""
+        st = self.ctx.st
+        saved = copy.deepcopy({k: v for k, v in t.items() if k != "_ev"})
+        promised = {v: x for v, x in st.v_reserved_for.items() if x == t["truck_id"]}
+        try:
+            yield
+        except Exception:
+            for v in [v for v, x in st.v_reserved_for.items() if x == t["truck_id"]]:
+                st.v_reserved_for.pop(v, None)
+            st.v_reserved_for.update(promised)
+            t.update(saved)
+            raise
+
+    def _replan(self, t):
+        """Deck plan, bay (the quickest for these cars unless the user fixed it), driver schedule, predicted TAT."""
+        ctx, st = self.ctx, self.ctx.st
+        vidx = [st.vidx[c["vin"]] for c in t["cars"] if c["vin"] in st.vidx]
+        t["n_cars"] = len(vidx)
+        if not vidx:
+            t.update(drivers=0, driver_shortage=False, predicted=None, bay=t["bay"] if t.get("bay_fixed") else None)
+            return
+        bays = [t["bay"]] if t.get("bay_fixed") and t["bay"] else list(ctx.yard.bays)
+        best = None
+        for b in bays:
+            sch = self.schedule(b, vidx, t["truck_id"], t["capacity"])
+            if best is None or sch["makespan_s"] < best[1]["makespan_s"]:
+                best = (b, sch)
+        bay, sch = best
+        prev = {c["vin"]: c for c in t["cars"]}
+        cars = []
+        for c in sch["cars"]:
+            p = prev.get(c["vin"], {})
+            c.update({k: p.get(k) for k in ("added_by", "affinity", "how", "order")})
+            cars.append(c)
+        t.update(bay=bay, cars=cars, drivers=sch["n_drivers"], driver_shortage=sch["shortage"], predicted=sch["predicted"])
 
     def set_n_cars(self, tid: str, n: int, user: str = "system") -> dict:
         t = self.get(tid)
